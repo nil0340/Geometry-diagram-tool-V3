@@ -1,0 +1,2360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geometry Diagram Generator</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --card: #131722;
+      --card-elev: #1a2030;
+      --border: #273043;
+      --border-soft: #1f2636;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-fg: #ffffff;
+      --secondary: #1e2536;
+      --secondary-fg: #e2e8f0;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--bg) !important;
+      color: var(--fg) !important;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    body {
+      background-image: radial-gradient(circle at 20% 0%, rgba(59,130,246,0.08), transparent 45%),
+                        radial-gradient(circle at 80% 0%, rgba(99,102,241,0.06), transparent 40%);
+    }
+    /* Custom dark scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0f131c; }
+    ::-webkit-scrollbar-thumb { background: #2d374c; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f4d6b; }
+
+    .dark-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.32);
+    }
+    .dark-input {
+      background: #0d111a;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .dark-input::placeholder { color: #64748b; }
+    .dark-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.28);
+    }
+    .dark-btn {
+      background: var(--card-elev);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      transition: all 0.14s ease;
+      cursor: pointer;
+    }
+    .dark-btn:hover { background: #242c40; border-color: #3a4763; }
+    .primary-btn {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      border: 1px solid #3b82f6;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(37,99,235,0.35);
+      transition: all 0.14s ease;
+      cursor: pointer;
+    }
+    .primary-btn:hover { filter: brightness(1.08); }
+    .danger-btn {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.35);
+      color: #fca5a5;
+      transition: all 0.14s ease;
+      cursor: pointer;
+    }
+    .danger-btn:hover { background: rgba(239,68,68,0.2); border-color: #ef4444; }
+    .canvas-frame {
+      background: #ffffff;
+      border: 2px solid #2b354a;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .bw-halo { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+    .draggable-label { cursor: grab; user-select: none; }
+    .draggable-label:active { cursor: grabbing; }
+    .edit-svg.mode-delete .edit-item { cursor: crosshair; }
+    .edit-svg.mode-delete .edit-item:hover { filter: drop-shadow(0 0 2px #ef4444); stroke: #ef4444 !important; }
+    .edit-svg.mode-delete text.edit-item:hover { fill: #ef4444 !important; }
+    .edit-svg.mode-delete circle.edit-dot:hover { fill: #ef4444 !important; }
+    .edit-svg.mode-select .edit-item, .edit-svg.mode-move .edit-item { cursor: move; }
+    .edit-svg.mode-select .resize-handle { cursor: nwse-resize; }
+    .edit-svg.mode-select .line-handle { cursor: grab; }
+    .edit-svg.mode-select .line-handle:active { cursor: grabbing; }
+    .edit-svg.mode-draw { cursor: crosshair; }
+    .tool-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      padding: 6px 8px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: #0e131d; color: #e2e8f0;
+      transition: all 0.12s; cursor: pointer; width: 100%; text-align: left;
+    }
+    .tool-btn:hover { background: #1e2638; border-color: #3d4b68; }
+    .tool-btn.active {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      color: #fff; border-color: #60a5fa;
+      box-shadow: 0 2px 8px rgba(37,99,235,0.35);
+    }
+    .kbd-hint {
+      font-size: 9px; font-weight: 600; opacity: 0.65;
+      padding: 0 4px; border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .shape-btn {
+      padding: 5.5px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 500;
+      border: 1px solid var(--border); background: #0e131d; color: #cbd5e1;
+      transition: all 0.12s; cursor: pointer; text-align: center;
+    }
+    .shape-btn:hover { background: #1e2638; color: #fff; border-color: #3b82f6; }
+    .el-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 7px; border-radius: 6px;
+      border: 1px solid var(--border-soft); background: #0d111a; color: #cbd5e1;
+      transition: all 0.12s; cursor: pointer;
+    }
+    .el-row:hover { border-color: #3b82f6; background: #161d2b; color: #fff; }
+    .el-row.is-selected { border-color: #3b82f6; background: rgba(59,130,246,0.18); color: #fff; }
+    .el-row.is-hovered { border-color: #ef4444; background: rgba(239,68,68,0.14); }
+  </style>
+</head>
+<body class="antialiased min-h-screen">
+  <div class="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+
+    <!-- Minimal Dark Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border);">
+      <div class="flex items-center gap-2.5">
+        <div class="w-2.5 h-2.5 rounded-full" style="background: #3b82f6; box-shadow: 0 0 10px #3b82f6;"></div>
+        <h1 class="text-lg font-bold tracking-tight" style="color: #f8fafc;">Geometry Diagram Generator</h1>
+        <span id="statePill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full" style="background: #1e2536; color: #93c5fd; border: 1px solid #2c3852;">Ready</span>
+      </div>
+      <div class="flex items-center gap-1.5 text-xs">
+        <button id="btnOpenEdit" class="dark-btn px-3 py-1.5 rounded-lg font-semibold">✎ Edit</button>
+        <button id="btnToggleKey" class="dark-btn px-3 py-1.5 rounded-lg">⚙ API Key</button>
+        <button id="btnDlSvg" class="dark-btn px-2.5 py-1.5 rounded-lg">SVG ↓</button>
+        <button id="btnDlJpg" class="dark-btn px-3 py-1.5 rounded-lg font-medium">JPG ↓</button>
+        <button id="btnDlPng" class="primary-btn px-3.5 py-1.5 rounded-lg font-semibold">PNG ↓</button>
+      </div>
+    </header>
+
+    <!-- Hidden API Key Drawer -->
+    <section id="keyPanel" class="hidden dark-card rounded-xl p-3.5 text-xs">
+      <div class="flex flex-wrap items-end gap-2.5">
+        <label class="flex-1 min-w-[200px] space-y-1">
+          <span class="font-medium" style="color: var(--muted);">Gemini API Key</span>
+          <input id="inpKey" type="password" placeholder="AIza..." class="dark-input w-full px-2.5 py-1.5 rounded-lg font-mono" />
+        </label>
+        <label class="w-52 space-y-1">
+          <span class="font-medium" style="color: var(--muted);">Model</span>
+          <select id="inpModel" class="dark-input w-full px-2.5 py-1.5 rounded-lg font-mono text-[11px]">
+            <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (Default)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+          </select>
+        </label>
+        <button id="btnSaveKey" class="primary-btn px-4 py-1.5 rounded-lg font-semibold">Save</button>
+      </div>
+      <div id="keyMsg" class="mt-1.5 font-medium" style="color: var(--success);"></div>
+    </section>
+
+    <!-- ================= TAB 1: CLEAN GENERATE VIEW ================= -->
+    <div id="viewGenerate" class="space-y-4">
+      <!-- Clean Question Input -->
+      <section class="dark-card rounded-xl p-3.5 space-y-2.5">
+        <textarea
+          id="qInput"
+          rows="3"
+          placeholder="Apna SSC / Railway geometry question yahan paste karo..."
+          class="dark-input w-full text-sm p-3 rounded-lg"
+        ></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="btnGenerate" class="primary-btn text-xs font-semibold px-5 py-2 rounded-lg">
+              Generate Image
+            </button>
+            <label class="flex items-center gap-1.5 text-[11px] cursor-pointer select-none" style="color: var(--muted);" title="Diagram banne ke baad Gemini image ko khud dekh kar check karega (+1 API call)">
+              <input id="chkVision" type="checkbox" checked style="accent-color:#3b82f6;" />
+              <span>👁 Auto Vision Check</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button id="btnVisionCheck" class="hidden dark-btn text-[11px] px-3 py-1.5 rounded-lg font-medium" title="Current diagram ko AI se visually verify & fix karo">🔍 AI Verify & Fix</button>
+            <button id="btnClear" class="text-xs underline cursor-pointer" style="color: var(--muted); background: transparent; border: none;">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Output Area (Pure Black & White Exam Paper inside Dark Frame) -->
+      <main class="dark-card rounded-xl p-3.5 sm:p-4">
+        <!-- Empty Placeholder -->
+        <div id="emptyBox" class="rounded-lg py-20 text-center text-xs" style="border: 1px dashed #2e3950; color: var(--muted); background: #0d111a;">
+          Question paste karke <strong style="color: #e2e8f0;">Generate Image</strong> dabao.
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingBox" class="hidden rounded-lg py-20 text-center space-y-2" style="border: 1px solid var(--border); background: #0d111a;">
+          <div class="w-6 h-6 mx-auto border-2 border-t-transparent rounded-full animate-spin" style="border-color: #3b82f6; border-top-color: transparent;"></div>
+          <div id="loadingText" class="text-xs" style="color: var(--muted);">Generating exact diagram...</div>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorBox" class="hidden rounded-lg p-8 text-center space-y-2" style="border: 1px solid rgba(239,68,68,0.5); background: rgba(239,68,68,0.08);">
+          <div class="text-sm font-bold" style="color: #fca5a5;">Image generate nahi ho paya</div>
+          <p id="errorText" class="text-xs max-w-md mx-auto" style="color: var(--muted);"></p>
+        </div>
+
+        <!-- Pure White Output Canvas (Export remains crisp B&W!) -->
+        <div id="canvasWrap" class="hidden canvas-frame rounded-lg overflow-hidden">
+          <svg id="canvasSvg" viewBox="0 0 600 380" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg" style="background:#fff;"></svg>
+        </div>
+      </main>
+    </div>
+
+    <!-- ================= TAB 2: DEDICATED EDIT STUDIO ================= -->
+    <div id="viewEdit" class="hidden space-y-3">
+      <!-- Editor Top Action Bar -->
+      <div class="dark-card flex flex-wrap items-center justify-between gap-2 rounded-xl p-2.5 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="btnBackGen" class="dark-btn px-3 py-1.5 rounded-lg font-semibold shrink-0">← Back</button>
+          <span id="editHint" class="truncate" style="color: var(--muted);">Select tool: Click item to select, drag handle to resize, press Del to remove.</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnUndo" class="dark-btn px-2.5 py-1.5 rounded-lg" title="Undo (Ctrl+Z)">↩ Undo</button>
+          <button id="btnRedo" class="dark-btn px-2.5 py-1.5 rounded-lg" title="Redo (Ctrl+Y)">↪ Redo</button>
+          <button id="btnResetEdit" class="dark-btn px-2.5 py-1.5 rounded-lg">Reset</button>
+          <button id="btnClearEdit" class="danger-btn px-2.5 py-1.5 rounded-lg">Clear All</button>
+          <button id="btnApplyEdit" class="primary-btn px-4 py-1.5 rounded-lg font-semibold">Done & Apply ✓</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- Left Sidebar: MS Paint-Style Draw Tools & All Shape Presets -->
+        <aside class="dark-card lg:col-span-3 rounded-xl p-3 space-y-3 max-h-[660px] overflow-y-auto">
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--muted);">Edit Tools</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button class="tool-btn active" data-tool="select"><span>↖ Select</span><span class="kbd-hint">V</span></button>
+              <button class="tool-btn" data-tool="delete"><span>✕ Delete</span><span class="kbd-hint">E</span></button>
+              <button class="tool-btn" data-tool="line"><span>╱ Line</span><span class="kbd-hint">L</span></button>
+              <button class="tool-btn" data-tool="dashed"><span>┄ Dashed</span><span class="kbd-hint">D</span></button>
+              <button class="tool-btn" data-tool="circle"><span>○ Circle</span><span class="kbd-hint">C</span></button>
+              <button class="tool-btn" data-tool="rect"><span>▭ Rect</span><span class="kbd-hint">R</span></button>
+              <button class="tool-btn" data-tool="tri"><span>△ Triangle</span><span class="kbd-hint">G</span></button>
+              <button class="tool-btn" data-tool="dot"><span>● Point</span><span class="kbd-hint">P</span></button>
+              <button class="tool-btn" data-tool="arc"><span>∠ Arc</span></button>
+              <button class="tool-btn" data-tool="right_angle"><span>∟ 90° Box</span></button>
+              <button class="tool-btn col-span-2" data-tool="text"><span>T Add Letter / Label</span><span class="kbd-hint">T</span></button>
+            </div>
+            <div class="flex items-center gap-2 pt-1 text-[10.5px]" style="color: var(--muted);">
+              <label class="flex items-center gap-1 cursor-pointer"><input id="chkParallel" type="checkbox" style="accent-color:#3b82f6;" /> Arrow &gt;</label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="chkTick" type="checkbox" style="accent-color:#3b82f6;" /> Tick |</label>
+              <label class="flex items-center gap-1 ml-auto">Size
+                <select id="selFontSize" class="dark-input rounded px-1 py-0.5 text-[10.5px]">
+                  <option value="12">12</option>
+                  <option value="13" selected>13</option>
+                  <option value="15">15</option>
+                  <option value="18">18</option>
+                  <option value="22">22</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <hr style="border-color: var(--border);" />
+
+          <!-- Triangles (All Types) -->
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--muted);">Triangle Presets</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button class="shape-btn" data-shape="tri_eq">Equilateral</button>
+              <button class="shape-btn" data-shape="tri_iso">Isosceles</button>
+              <button class="shape-btn" data-shape="tri_right">Right (90°)</button>
+              <button class="shape-btn" data-shape="tri_acute">Scalene</button>
+              <button class="shape-btn col-span-2" data-shape="tri_obtuse">Obtuse Triangle</button>
+            </div>
+          </div>
+
+          <!-- Circles (All Types) -->
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--muted);">Circle Presets</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button class="shape-btn" data-shape="cir_basic">Basic Circle</button>
+              <button class="shape-btn" data-shape="cir_diam">Diameter</button>
+              <button class="shape-btn" data-shape="cir_chord">With Chord</button>
+              <button class="shape-btn" data-shape="cir_tan">With Tangent</button>
+              <button class="shape-btn col-span-2" data-shape="cir_conc">Concentric Circles</button>
+            </div>
+          </div>
+
+          <!-- Quadrilaterals & Polygons (All Types) -->
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--muted);">Rectangles & Polygons</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button class="shape-btn" data-shape="quad_rect">Rectangle</button>
+              <button class="shape-btn" data-shape="quad_sq">Square</button>
+              <button class="shape-btn" data-shape="quad_para">Parallelogram</button>
+              <button class="shape-btn" data-shape="quad_rhom">Rhombus</button>
+              <button class="shape-btn" data-shape="quad_trap">Trapezium</button>
+              <button class="shape-btn" data-shape="quad_cyclic">Cyclic Quad</button>
+              <button class="shape-btn" data-shape="poly_pent">Pentagon</button>
+              <button class="shape-btn" data-shape="poly_hex">Hexagon</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Center Edit Canvas (Pure White Paper) -->
+        <div class="lg:col-span-6 space-y-2">
+          <div class="canvas-frame rounded-xl overflow-hidden">
+            <svg id="editSvg" viewBox="0 0 600 380" class="w-full h-auto block edit-svg mode-select" xmlns="http://www.w3.org/2000/svg" style="background:#fff;"></svg>
+          </div>
+          <div class="text-[10.5px] flex flex-wrap items-center justify-between gap-2 px-1" style="color: var(--muted);">
+            <span>Keys: <strong style="color:#cbd5e1;">Del</strong> delete • <strong style="color:#cbd5e1;">Arrows</strong> move • <strong style="color:#cbd5e1;">Shift+Line</strong> snap straight • <strong style="color:#cbd5e1;">Ctrl+Z</strong> undo</span>
+          </div>
+        </div>
+
+        <!-- Right Panel: Separate Elements List (1-Click Select / Delete / Rename) -->
+        <aside class="dark-card lg:col-span-3 rounded-xl p-3 flex flex-col max-h-[660px]">
+          <div class="flex items-center justify-between pb-2 border-b" style="border-color: var(--border);">
+            <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--muted);">Elements (Separate)</span>
+            <span id="elCount" class="text-[10px] px-1.5 py-0.5 rounded" style="background: #1e2536; color: #93c5fd;">0</span>
+          </div>
+          <div id="elementsList" class="mt-2 space-y-1 overflow-y-auto flex-1 pr-0.5 text-[11px]"></div>
+        </aside>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // BACKEND (100% HIDDEN FROM FRONTEND): APPROVED MASTER PROMPT + MATH ENGINE
+    // =========================================================================
+    const BACKEND_SYSTEM_PROMPT = `You are a backend 2D Euclidean Geometry Construction Compiler for Indian competitive exams (SSC CGL, CHSL, CPO, MTS, Railways, UP/Bihar exams).
+
+TASK:
+Read the user's geometry question (English or Hindi). FIRST fill out a brief "checklist" inside the JSON to verify every line, length, angle, and positional rule; THEN output exact mathematical construction "commands":
+{
+  "checklist": {
+    "lines": ["list every diameter, chord, radius, tangent, secant, side, diagonal, altitude, median"],
+    "lengths": ["every given length + ? if length asked"],
+    "angles": ["every given angle + ? if angle asked"],
+    "positions": ["minor/major arc, same/opposite side, point order, on-segment constraints"]
+  },
+  "commands": [...]
+}
+
+STRICT OUTPUT RULES (FOLLOW IN PRIORITY ORDER):
+1. [HIGHEST PRIORITY — CHECKLIST FIRST, ZERO MISSING LINES/LENGTHS] ALWAYS output "checklist" BEFORE "commands". Draw EVERY line, diameter, chord, radius, tangent, secant, diagonal, altitude, median, parallel line, and extension from your checklist, and add a side_label for EVERY given length verbatim. NEVER skip a diameter/chord/radius!
+2. [HIGHEST PRIORITY — EXACT POSITION, SECTOR & ARC] Use constraint commands instead of guessing degrees or fractions:
+   - Use point_on_arc with "arc":"minor" for minor arc/sector/segment (short arc < 180°, obtuse angle), and "arc":"major" for major arc/sector/segment (long arc > 180°, acute angle).
+   - Use chord_base_angle when base angle (like ∠OBA = 50°) is given on chord AB.
+   - Use point_on_seg_angle when point B lies on segment AC with a given angle (like ∠OBA = 60°).
+   - Strictly obey "same side" vs "opposite side", "internally" vs "externally", "extended/produced to", and cyclic order (P, Q, R, S, T).
+3. Return ONLY raw JSON. No markdown, no backticks, no explanation, no extra text.
+4. NEVER compute or guess (x, y) pixel coordinates. The math engine computes exact coordinates.
+5. Preserve EVERY vertex name, side length, radius, diameter, chord, tangent, and angle EXACTLY as written in the question.
+6. Use "?" ONLY for the angle or length the question asks to find.
+7. NEVER invent fake numbers, unasked variable labels (do NOT add "r" unless the question writes "r"), titles, subtitles, captions, formulas, or watermarks.
+
+AVAILABLE BACKEND MATH COMMANDS:
+- Triangles:
+  {"op":"triangle_angles","A":"P","B":"Q","C":"R","angB":85,"angC":65,"base":10}
+  {"op":"triangle_sides","A":"A","B":"B","C":"C","ab":13,"bc":14,"ac":15}
+  {"op":"right_triangle","A":"A","B":"B","C":"C","right":"B","leg1":6,"leg2":8}
+  {"op":"isosceles_triangle","A":"A","B":"B","C":"C","apexDeg":50}
+  {"op":"equilateral_triangle","A":"A","B":"B","C":"C","side":10}
+- Circles, Chords & Constraint Solvers (PREFER THESE):
+  {"op":"circle","id":"c1","center":"O","r":10}
+  {"op":"chord_base_angle","circle":"c1","a":"A","b":"B","baseAngleDeg":50,"midDeg":110}
+  {"op":"point_on_arc","name":"C","circle":"c1","a":"A","b":"B","arc":"minor","pos":0.45}
+  {"op":"point_on_circle","name":"P","circle":"c1","deg":194}
+  {"op":"opposite_on_circle","name":"R","circle":"c1","of":"P"}
+  {"op":"inscribed_angle_point","name":"T","circle":"c1","from":"R","angleDeg":58,"side":"cw"}
+  {"op":"parallel_chord_point","name":"S","circle":"c1","from":"T","refA":"P","refB":"R"}
+  {"op":"parallel_chords","circle":"c1","r":10,"p1":"P","p2":"Q","q1":"R","q2":"S","m1":"M","m2":"N","len1":16,"len2":12,"dist":14,"sameSide":false}
+- Tangents, Secants & Two Circles:
+  {"op":"tangent_from_ext","circle":"c1","extName":"P","extDist":13,"tName":"T","side":1}
+  {"op":"two_tangents_from_ext","circle":"c1","extName":"P","extDist":16.43,"angleDeg":75,"t1":"A","t2":"B"}
+  {"op":"tangent_at_point","circle":"c1","at":"A","t1":"P","t2":"Q","len":10}
+  {"op":"secants_from_ext","circle":"c1","extName":"P","a":"A","b":"B","c":"C","d":"D","ang1":14,"ang2":-16}
+  {"op":"tangent_and_secant","circle":"c1","extName":"P","tName":"T","a":"A","b":"B","secAng":-8}
+  {"op":"concentric_tangent_chord","center":"O","R":10,"r":6,"a":"A","b":"B","p":"P"}
+  {"op":"two_circles_dct","c1":"O1","c2":"O2","r1":6,"r2":10,"d":16,"t1":"D","t2":"E"}
+  {"op":"two_circles_tct","c1":"O1","c2":"O2","r1":8,"r2":7,"d":17,"t1":"A","t2":"B"}
+  {"op":"two_circles_intersect","c1":"O1","c2":"O2","r1":10,"r2":8,"d":12,"p1":"A","p2":"B","m":"M"}
+- Points, Lines & Centres:
+  {"op":"point_on_seg","name":"S","a":"P","b":"Q","t":0.45}
+  {"op":"point_on_seg_angle","name":"B","from":"O","a":"A","b":"C","angleDeg":60,"at":"A"}
+  {"op":"midpoint","name":"M","a":"B","b":"C"}
+  {"op":"foot_perp","name":"D","from":"B","a":"A","b":"C"}
+  {"op":"angle_bisector_foot","name":"D","from":"A","b":"B","c":"C"}
+  {"op":"extend","name":"D","a":"B","b":"C","dist":4}
+  {"op":"intersect","name":"P","a":"A","b":"B","c":"C","d":"D"}
+  {"op":"incentre","name":"I","a":"A","b":"B","c":"C"}
+  {"op":"incircle","id":"ci","a":"A","b":"B","c":"C"}
+  {"op":"circumcentre","name":"O","a":"A","b":"B","c":"C"}
+  {"op":"circumcircle","id":"co","a":"A","b":"B","c":"C"}
+  {"op":"centroid","name":"G","a":"A","b":"B","c":"C"}
+  {"op":"orthocentre","name":"H","a":"A","b":"B","c":"C"}
+- Quadrilaterals & Polygons:
+  {"op":"trapezium","A":"A","B":"B","C":"C","D":"D","top":8,"bottom":14,"height":6}
+  {"op":"rhombus","A":"A","B":"B","C":"C","D":"D","d1":16,"d2":12}
+  {"op":"parallelogram","A":"A","B":"B","C":"C","D":"D","side":7,"base":10,"ang":65}
+  {"op":"rectangle","A":"A","B":"B","C":"C","D":"D","w":12,"h":7}
+  {"op":"regular_polygon","n":6}
+- Drawing & Annotations:
+  {"op":"line","a":"A","b":"B","dashed":false,"parallel":false,"tick":0}
+  {"op":"right_angle","p1":"A","v":"B","p2":"C"}
+  {"op":"arc","p1":"P","v":"Q","p2":"R","label":"85°"}
+  {"op":"side_label","a":"A","b":"B","label":"12 cm"}
+
+FEW-SHOT EXAMPLES (TEXTBOOK SSC 2D GEOMETRY):
+
+Example 1 (Triangle Angles + Interior Segment):
+Q: "In ΔPQR, ∠Q = 85° and ∠R = 65°. Points S and T are on sides PQ and PR respectively such that ∠STR = 95°. Find PT."
+JSON: {"checklist":{"lines":["PQ","QR","RP","ST"],"lengths":["PT=?"],"angles":["∠Q=85°","∠R=65°","∠STR=95°"],"positions":["S on PQ, T on PR"]},"commands":[{"op":"triangle_angles","A":"P","B":"Q","C":"R","angB":85,"angC":65,"base":10},{"op":"point_on_seg","name":"S","a":"P","b":"Q","t":0.544},{"op":"point_on_seg","name":"T","a":"P","b":"R","t":0.45},{"op":"line","a":"S","b":"T"},{"op":"arc","p1":"P","v":"Q","p2":"R","label":"85°"},{"op":"arc","p1":"Q","v":"R","p2":"P","label":"65°"},{"op":"arc","p1":"S","v":"T","p2":"R","label":"95°"},{"op":"side_label","a":"P","b":"T","label":"?"}]}
+
+Example 2 (Triangle SSS + Angle Bisector):
+Q: "In ΔABC, AB = 13 cm, BC = 14 cm, AC = 15 cm. AD is the angle bisector of ∠A meeting BC at D. Find BD."
+JSON: {"commands":[{"op":"triangle_sides","A":"A","B":"B","C":"C","ab":13,"bc":14,"ac":15},{"op":"angle_bisector_foot","name":"D","from":"A","b":"B","c":"C"},{"op":"side_label","a":"A","b":"B","label":"13 cm"},{"op":"side_label","a":"A","b":"C","label":"15 cm"},{"op":"side_label","a":"B","b":"C","label":"14 cm"},{"op":"side_label","a":"B","b":"D","label":"?"}]}
+
+Example 3 (Right-Angled Triangle + Altitude):
+Q: "In right ΔABC, ∠B = 90°, AB = 6 cm, BC = 8 cm. BD is perpendicular to hypotenuse AC. Find BD."
+JSON: {"commands":[{"op":"right_triangle","A":"A","B":"B","C":"C","right":"B","leg1":6,"leg2":8},{"op":"foot_perp","name":"D","from":"B","a":"A","b":"C"},{"op":"side_label","a":"A","b":"B","label":"6 cm"},{"op":"side_label","a":"B","b":"C","label":"8 cm"},{"op":"side_label","a":"B","b":"D","label":"?"}]}
+
+Example 4 (Isosceles Triangle + Extended Base):
+Q: "In isosceles ΔABC, AB = AC and ∠A = 50°. Side BC is extended to D. Find ∠ACD."
+JSON: {"commands":[{"op":"isosceles_triangle","A":"A","B":"B","C":"C","apexDeg":50},{"op":"extend","name":"D","a":"B","b":"C","dist":4},{"op":"arc","p1":"B","v":"A","p2":"C","label":"50°"},{"op":"arc","p1":"A","v":"C","p2":"D","label":"?"}]}
+
+Example 5 (Equilateral Triangle + Height):
+Q: "In equilateral ΔABC of side 10 cm, AD is perpendicular to BC. Find AD."
+JSON: {"commands":[{"op":"equilateral_triangle","A":"A","B":"B","C":"C","side":10},{"op":"foot_perp","name":"D","from":"A","a":"B","b":"C"},{"op":"side_label","a":"A","b":"B","label":"10 cm"},{"op":"side_label","a":"A","b":"C","label":"10 cm"},{"op":"side_label","a":"B","b":"C","label":"10 cm"},{"op":"side_label","a":"A","b":"D","label":"?"}]}
+
+Example 6 (Incentre & Incircle):
+Q: "In ΔABC, AB = 13 cm, BC = 14 cm, AC = 15 cm. I is the incentre and a circle is inscribed inside the triangle. Find the inradius."
+JSON: {"commands":[{"op":"triangle_sides","A":"A","B":"B","C":"C","ab":13,"bc":14,"ac":15},{"op":"incentre","name":"I","a":"A","b":"B","c":"C"},{"op":"incircle","id":"ci","a":"A","b":"B","c":"C"},{"op":"foot_perp","name":"D","from":"I","a":"B","b":"C"},{"op":"side_label","a":"A","b":"B","label":"13 cm"},{"op":"side_label","a":"B","b":"C","label":"14 cm"},{"op":"side_label","a":"A","b":"C","label":"15 cm"},{"op":"side_label","a":"I","b":"D","label":"?"}]}
+
+Example 7 (Circumcentre & Circumcircle):
+Q: "O is the circumcentre of ΔABC with ∠A = 65°. A circle passes through A, B and C. Find ∠BOC."
+JSON: {"commands":[{"op":"triangle_angles","A":"A","B":"B","C":"C","angA":65,"angB":55,"base":10},{"op":"circumcentre","name":"O","a":"A","b":"B","c":"C"},{"op":"circumcircle","id":"co","a":"A","b":"B","c":"C"},{"op":"line","a":"O","b":"B","dashed":true},{"op":"line","a":"O","b":"C","dashed":true},{"op":"arc","p1":"B","v":"A","p2":"C","label":"65°"},{"op":"arc","p1":"B","v":"O","p2":"C","label":"?"}]}
+
+Example 8 (Centroid & Median):
+Q: "In ΔABC, median AM meets BC at M. G is the centroid on AM. If AM = 12 cm, find AG."
+JSON: {"commands":[{"op":"triangle_sides","A":"A","B":"B","C":"C","ab":11,"bc":14,"ac":12},{"op":"midpoint","name":"M","a":"B","b":"C"},{"op":"centroid","name":"G","a":"A","b":"B","c":"C"},{"op":"line","a":"A","b":"M"},{"op":"side_label","a":"A","b":"M","label":"12 cm"},{"op":"side_label","a":"A","b":"G","label":"?"}]}
+
+Example 9 (Orthocentre & Altitudes):
+Q: "In ΔABC, altitudes BD and CE intersect at orthocentre H. If ∠A = 70°, find ∠BHC."
+JSON: {"commands":[{"op":"triangle_angles","A":"A","B":"B","C":"C","angA":70,"angB":55,"base":10},{"op":"foot_perp","name":"D","from":"B","a":"A","b":"C"},{"op":"foot_perp","name":"E","from":"C","a":"A","b":"B"},{"op":"orthocentre","name":"H","a":"A","b":"B","c":"C"},{"op":"arc","p1":"B","v":"A","p2":"C","label":"70°"},{"op":"arc","p1":"B","v":"H","p2":"C","label":"?"}]}
+
+Example 10 (5-Point Circle + Parallel Chord):
+Q: "Points P, Q, R, S, T lie in order on a circle with center O. If chord TS is parallel to diameter PR and ∠RQT = 58°, find ∠RTS."
+JSON: {"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"point_on_circle","name":"R","circle":"c1","deg":14},{"op":"opposite_on_circle","name":"P","circle":"c1","of":"R"},{"op":"inscribed_angle_point","name":"T","circle":"c1","from":"R","angleDeg":58,"side":"cw"},{"op":"parallel_chord_point","name":"S","circle":"c1","from":"T","refA":"P","refB":"R"},{"op":"point_on_circle","name":"Q","circle":"c1","deg":108},{"op":"line","a":"P","b":"R","parallel":true},{"op":"line","a":"T","b":"S","parallel":true},{"op":"line","a":"P","b":"Q"},{"op":"line","a":"Q","b":"R"},{"op":"line","a":"Q","b":"T"},{"op":"line","a":"R","b":"T"},{"op":"arc","p1":"T","v":"Q","p2":"R","label":"58°"},{"op":"arc","p1":"R","v":"T","p2":"S","label":"?"}]}
+
+Example 11 (Two Intersecting Chords Inside Circle):
+Q: "Two chords AB and CD of a circle intersect internally at P. If AP = 6 cm, PB = 4 cm, CP = 3 cm, find PD."
+JSON: {"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"point_on_circle","name":"A","circle":"c1","deg":155},{"op":"point_on_circle","name":"B","circle":"c1","deg":15},{"op":"point_on_circle","name":"C","circle":"c1","deg":65},{"op":"point_on_circle","name":"D","circle":"c1","deg":245},{"op":"line","a":"A","b":"B"},{"op":"line","a":"C","b":"D"},{"op":"intersect","name":"P","a":"A","b":"B","c":"C","d":"D"},{"op":"side_label","a":"A","b":"P","label":"6 cm"},{"op":"side_label","a":"P","b":"B","label":"4 cm"},{"op":"side_label","a":"C","b":"P","label":"3 cm"},{"op":"side_label","a":"P","b":"D","label":"?"}]}
+
+Example 12 (Chord + Perpendicular from Centre):
+Q: "In a circle of centre O and radius 10 cm, chord AB = 16 cm. OM is perpendicular to AB. Find OM."
+JSON: {"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"point_on_circle","name":"A","circle":"c1","deg":217},{"op":"point_on_circle","name":"B","circle":"c1","deg":323},{"op":"line","a":"A","b":"B"},{"op":"line","a":"O","b":"A","dashed":true},{"op":"foot_perp","name":"M","from":"O","a":"A","b":"B"},{"op":"side_label","a":"O","b":"A","label":"10 cm"},{"op":"side_label","a":"A","b":"B","label":"16 cm"},{"op":"side_label","a":"O","b":"M","label":"?"}]}
+
+Example 13 (Cyclic Quadrilateral):
+Q: "ABCD is a cyclic quadrilateral inscribed in a circle with centre O. If ∠A = 72°, find ∠C."
+JSON: {"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"point_on_circle","name":"A","circle":"c1","deg":135},{"op":"point_on_circle","name":"B","circle":"c1","deg":35},{"op":"point_on_circle","name":"C","circle":"c1","deg":320},{"op":"point_on_circle","name":"D","circle":"c1","deg":251},{"op":"line","a":"A","b":"B"},{"op":"line","a":"B","b":"C"},{"op":"line","a":"C","b":"D"},{"op":"line","a":"D","b":"A"},{"op":"arc","p1":"B","v":"A","p2":"D","label":"72°"},{"op":"arc","p1":"B","v":"C","p2":"D","label":"?"}]}
+
+Example 14 (Two Tangents from External Point):
+Q: "PA and PB are two tangents drawn from an external point P to a circle with centre O at A and B. If ∠APB = 75°, find ∠AOB."
+JSON: {"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"two_tangents_from_ext","circle":"c1","extName":"P","angleDeg":75,"t1":"A","t2":"B"},{"op":"arc","p1":"A","v":"P","p2":"B","label":"75°"},{"op":"arc","p1":"A","v":"O","p2":"B","label":"?"}]}
+
+Example 15 (Two Externally Touching Circles + Direct Common Tangent):
+Q: "Two circles of radii 6 cm and 10 cm touch externally. DE is the direct common tangent touching them at D and E. Find DE."
+JSON: {"commands":[{"op":"two_circles_dct","c1":"O1","c2":"O2","r1":6,"r2":10,"d":16,"t1":"D","t2":"E"},{"op":"side_label","a":"O1","b":"D","label":"6 cm"},{"op":"side_label","a":"O2","b":"E","label":"10 cm"},{"op":"side_label","a":"D","b":"E","label":"?"}]}
+
+Example 16 (Two Circles + Transverse Common Tangent):
+Q: "Two circles of radii 8 cm and 7 cm have centres 17 cm apart. AB is the transverse common tangent. Find AB."
+JSON: {"commands":[{"op":"two_circles_tct","c1":"O1","c2":"O2","r1":8,"r2":7,"d":17,"t1":"A","t2":"B"},{"op":"side_label","a":"O1","b":"A","label":"8 cm"},{"op":"side_label","a":"O2","b":"B","label":"7 cm"},{"op":"side_label","a":"O1","b":"O2","label":"17 cm"},{"op":"side_label","a":"A","b":"B","label":"?"}]}
+
+Example 17 (Trapezium + Height):
+Q: "In trapezium ABCD, AB ∥ DC, AB = 8 cm, DC = 14 cm, and height AE = 6 cm. Find the area."
+JSON: {"commands":[{"op":"trapezium","A":"A","B":"B","C":"C","D":"D","top":8,"bottom":14,"height":6},{"op":"foot_perp","name":"E","from":"A","a":"D","b":"C"},{"op":"side_label","a":"A","b":"B","label":"8 cm"},{"op":"side_label","a":"D","b":"C","label":"14 cm"},{"op":"side_label","a":"A","b":"E","label":"6 cm"}]}
+
+Example 18 (Rhombus + Diagonals):
+Q: "In rhombus ABCD, diagonals AC = 12 cm and BD = 16 cm intersect at O. Find the side AB."
+JSON: {"commands":[{"op":"rhombus","A":"A","B":"B","C":"C","D":"D","d1":16,"d2":12},{"op":"intersect","name":"O","a":"A","b":"C","c":"B","d":"D"},{"op":"right_angle","p1":"A","v":"O","p2":"B"},{"op":"side_label","a":"A","b":"C","label":"12 cm"},{"op":"side_label","a":"B","b":"D","label":"16 cm"},{"op":"side_label","a":"A","b":"B","label":"?"}]}
+
+Example 19 (Parallelogram + Angle):
+Q: "In parallelogram ABCD, DC = 10 cm, AD = 7 cm and ∠D = 65°. Find AC."
+JSON: {"commands":[{"op":"parallelogram","A":"A","B":"B","C":"C","D":"D","base":10,"side":7,"ang":65},{"op":"line","a":"A","b":"C","dashed":true},{"op":"side_label","a":"D","b":"C","label":"10 cm"},{"op":"side_label","a":"A","b":"D","label":"7 cm"},{"op":"arc","p1":"A","v":"D","p2":"C","label":"65°"},{"op":"side_label","a":"A","b":"C","label":"?"}]}
+
+Example 20 (Rectangle + Diagonal):
+Q: "In rectangle ABCD, AB = 12 cm and BC = 7 cm. Find diagonal AC."
+JSON: {"commands":[{"op":"rectangle","A":"A","B":"B","C":"C","D":"D","w":12,"h":7},{"op":"line","a":"A","b":"C","dashed":true},{"op":"side_label","a":"A","b":"B","label":"12 cm"},{"op":"side_label","a":"B","b":"C","label":"7 cm"},{"op":"side_label","a":"A","b":"C","label":"?"}]}
+
+Example 21 (Two Parallel Chords in Circle with Radii):
+Q: "In a circle with center O and radius 10 cm, PQ and RS are two parallel chords of lengths x cm and 12 cm respectively on opposite sides of O. If the distance between PQ and RS is 14 cm, find x."
+JSON: {"checklist":{"lines":["chord PQ","chord RS","radii OP and OS","perp OM and ON"],"lengths":["OP=10 cm","OS=10 cm","MN=14 cm","PQ=x cm","RS=12 cm"],"angles":["∠OMP=90°","∠ONR=90°"],"positions":["PQ and RS parallel on opposite sides of O"]},"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"parallel_chords","circle":"c1","r":10,"p1":"P","p2":"Q","q1":"R","q2":"S","m1":"M","m2":"N","len2":12,"dist":14,"sameSide":false},{"op":"side_label","a":"O","b":"P","label":"10 cm"},{"op":"side_label","a":"O","b":"S","label":"10 cm"},{"op":"side_label","a":"M","b":"N","label":"14 cm"},{"op":"side_label","a":"P","b":"Q","label":"x cm"},{"op":"side_label","a":"R","b":"S","label":"12 cm"}]}
+
+Example 22 (Diameter + Chord + Point on Chord with Constraint Solver):
+Q: "In a circle with centre O, AD is a diameter and AC is a chord. Point B is on AC such that OB = 7 cm and ∠OBA = 60°. If ∠DOC = 60°, find BC."
+JSON: {"checklist":{"lines":["diameter AD","chord AC","radius OC","segment OB"],"lengths":["OB=7 cm","BC=?"],"angles":["∠OBA=60°","∠DOC=60°"],"positions":["B on segment AC such that ∠OBA=60°"]},"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"point_on_circle","name":"A","circle":"c1","deg":180},{"op":"opposite_on_circle","name":"D","circle":"c1","of":"A"},{"op":"point_on_circle","name":"C","circle":"c1","deg":60},{"op":"line","a":"A","b":"D"},{"op":"line","a":"A","b":"C"},{"op":"line","a":"O","b":"C"},{"op":"point_on_seg_angle","name":"B","from":"O","a":"A","b":"C","angleDeg":60,"at":"A"},{"op":"arc","p1":"A","v":"B","p2":"O","label":"60°"},{"op":"arc","p1":"C","v":"O","p2":"D","label":"60°"},{"op":"side_label","a":"O","b":"B","label":"7 cm"},{"op":"side_label","a":"B","b":"C","label":"?"}]}
+
+Example 23 (Chord + Point in Minor Sector via Constraint Solvers):
+Q: "AB is a chord of a circle with centre O. C is a point on the circle in the minor sector. If ∠ABO = 50°, find ∠ACB."
+JSON: {"checklist":{"lines":["chord AB","radii OA and OB","chords AC and BC"],"lengths":[],"angles":["∠ABO=50°","∠ACB=?"],"positions":["C on MINOR arc/sector of chord AB"]},"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"chord_base_angle","circle":"c1","a":"A","b":"B","baseAngleDeg":50,"midDeg":110},{"op":"point_on_arc","name":"C","circle":"c1","a":"A","b":"B","arc":"minor","pos":0.5},{"op":"line","a":"O","b":"A"},{"op":"line","a":"O","b":"B"},{"op":"line","a":"A","b":"C"},{"op":"line","a":"B","b":"C"},{"op":"arc","p1":"A","v":"B","p2":"O","label":"50°"},{"op":"arc","p1":"A","v":"C","p2":"B","label":"?"}]}
+
+Example 24 (Tangent & Secant from External Point):
+Q: "PT is a tangent to a circle at T and secant PAB meets the circle at A and B. If PT = 12 cm and PA = 8 cm, find AB."
+JSON: {"checklist":{"lines":["tangent PT","secant PAB","radius OT"],"lengths":["PT=12 cm","PA=8 cm","AB=?"],"angles":["∠OTP=90°"],"positions":["P external, A nearer to P, B farther on P-A-B"]},"commands":[{"op":"circle","id":"c1","center":"O","r":10},{"op":"tangent_and_secant","circle":"c1","extName":"P","tName":"T","a":"A","b":"B","secAng":-8},{"op":"side_label","a":"P","b":"T","label":"12 cm"},{"op":"side_label","a":"P","b":"A","label":"8 cm"},{"op":"side_label","a":"A","b":"B","label":"?"}]}
+
+Example 25 (Concentric Circles + Tangent Chord):
+Q: "Two concentric circles with centre O have radii 10 cm and 6 cm. Chord AB of the outer circle touches the inner circle at P. Find AB."
+JSON: {"checklist":{"lines":["chord AB","radius OP perp AB","radius OA"],"lengths":["OA=10 cm","OP=6 cm","AB=?"],"angles":["∠OPB=90°"],"positions":["concentric circles centred at O, AB tangent to inner circle at P"]},"commands":[{"op":"concentric_tangent_chord","center":"O","R":10,"r":6,"a":"A","b":"B","p":"P"},{"op":"side_label","a":"O","b":"A","label":"10 cm"},{"op":"side_label","a":"O","b":"P","label":"6 cm"},{"op":"side_label","a":"A","b":"B","label":"?"}]}
+
+FINAL SELF-CHECK BEFORE OUTPUT:
+- Every line, DIAMETER, chord, radius, tangent, secant, diagonal, altitude, median in checklist is in commands?
+- Minor vs major arc, same/opposite side, and point order obeyed?
+- Every side/segment length and angle matches the question verbatim (no invented "r")?
+- Output strictly {"checklist":{...},"commands":[...]} with no markdown?`;
+
+    const $ = id => document.getElementById(id);
+    const mem = {};
+    const safeGet = k => { try { return window.localStorage.getItem(k); } catch { return mem[k] ?? null; } };
+    const safeSet = (k, v) => { mem[k] = v; try { window.localStorage.setItem(k, v); return true; } catch { return false; } };
+
+    const KEY_STORE = "geo_final_gemini";
+    let cfg = { apiKey: "", model: "gemini-3.5-flash-lite" };
+    try { cfg = { ...cfg, ...JSON.parse(safeGet(KEY_STORE) || "{}") }; } catch {}
+    if (cfg.model === "gemini-2.5-flash") cfg.model = "gemini-3.5-flash-lite";
+
+    let currentProg = null, labelOffsets = {};
+    const cache = new Map();
+
+    // =========================================================================
+    // EUCLIDEAN MATH ENGINE
+    // =========================================================================
+    const RAD = Math.PI / 180, DEG = 180 / Math.PI;
+    const normRad = a => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const vDist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+    const vUnit = (dx, dy) => { const l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+    const vMid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const vPolar = (c, r, deg) => ({ x: c.x + r * Math.cos(deg * RAD), y: c.y + r * Math.sin(deg * RAD) });
+
+    function executeCommands(prog) {
+      const pts = {}, circles = {}, lines = [], rightAngles = [], arcs = [], sideLabels = [];
+      const addLine = (a, b, opt = {}) => {
+        if (!a || !b || a === b) return;
+        const ex = lines.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+        if (ex) {
+          if (opt.dashed !== undefined) ex.dashed = !!opt.dashed;
+          if (opt.parallel !== undefined) ex.parallel = !!opt.parallel;
+          if (opt.tick !== undefined) ex.tick = +opt.tick || 0;
+          return;
+        }
+        lines.push({ a, b, dashed: !!opt.dashed, parallel: !!opt.parallel, tick: +opt.tick || 0 });
+      };
+      const addCircle = (id, cx, cy, r, dashed = false) => { circles[id] = { cx, cy, r, dashed }; };
+      const getC = id => circles[id] || Object.values(circles)[0];
+
+      for (const cmd of (prog.commands || [])) {
+        try {
+          switch (cmd.op) {
+            case "triangle_angles": {
+              let A = cmd.angA != null ? +cmd.angA : null;
+              let B = cmd.angB != null ? +cmd.angB : null;
+              let C = cmd.angC != null ? +cmd.angC : null;
+              if (A != null && B != null && C == null) C = 180 - A - B;
+              else if (A != null && C != null && B == null) B = 180 - A - C;
+              else if (B != null && C != null && A == null) A = 180 - B - C;
+              else if (A == null && B == null && C == null) { A = 60; B = 60; C = 60; }
+              else if (A == null) { B = B ?? 60; C = C ?? 60; A = 180 - B - C; }
+              else if (B == null) { A = A ?? 60; C = C ?? 60; B = 180 - A - C; }
+              else if (C == null) { A = A ?? 60; B = B ?? 60; C = 180 - A - B; }
+              A = Math.max(2, Math.min(176, A));
+              B = Math.max(2, Math.min(176, B));
+              C = Math.max(2, Math.min(176, 180 - A - B));
+              const a = +cmd.base || 10;
+              const c = a * Math.sin(C * RAD) / Math.sin(A * RAD);
+              pts[cmd.B] = { x: 0, y: 0 }; pts[cmd.C] = { x: a, y: 0 };
+              pts[cmd.A] = { x: c * Math.cos(B * RAD), y: c * Math.sin(B * RAD) };
+              addLine(cmd.A, cmd.B); addLine(cmd.B, cmd.C); addLine(cmd.C, cmd.A); break;
+            }
+            case "triangle_sides": {
+              const c = +cmd.ab || 10, a = +cmd.bc || 10, b = +cmd.ac || 10;
+              const cosB = Math.max(-0.999, Math.min(0.999, (c*c + a*a - b*b)/(2*c*a)));
+              pts[cmd.B] = { x: 0, y: 0 }; pts[cmd.C] = { x: a, y: 0 };
+              pts[cmd.A] = { x: c * cosB, y: c * Math.sqrt(Math.max(0, 1 - cosB*cosB)) };
+              addLine(cmd.A, cmd.B); addLine(cmd.B, cmd.C); addLine(cmd.C, cmd.A); break;
+            }
+            case "right_triangle": {
+              const l1 = +cmd.leg1 || 8, l2 = +cmd.leg2 || 6, rv = cmd.right || cmd.B;
+              const o = [cmd.A, cmd.B, cmd.C].filter(v => v !== rv);
+              pts[rv] = { x: 0, y: 0 }; pts[o[0]] = { x: 0, y: l1 }; pts[o[1]] = { x: l2, y: 0 };
+              addLine(cmd.A, cmd.B); addLine(cmd.B, cmd.C); addLine(cmd.C, cmd.A);
+              rightAngles.push({ p1: o[0], v: rv, p2: o[1] }); break;
+            }
+            case "equilateral_triangle": {
+              const s = +cmd.side || 10;
+              pts[cmd.B] = { x: 0, y: 0 }; pts[cmd.C] = { x: s, y: 0 }; pts[cmd.A] = { x: s/2, y: s*Math.sqrt(3)/2 };
+              addLine(cmd.A, cmd.B); addLine(cmd.B, cmd.C); addLine(cmd.C, cmd.A); break;
+            }
+            case "isosceles_triangle": {
+              const h = (+cmd.apexDeg || 50)/2, s = 10;
+              pts[cmd.A] = { x: 0, y: s*Math.cos(h*RAD) }; pts[cmd.B] = { x: -s*Math.sin(h*RAD), y: 0 }; pts[cmd.C] = { x: s*Math.sin(h*RAD), y: 0 };
+              addLine(cmd.A, cmd.B, { tick: 1 }); addLine(cmd.A, cmd.C, { tick: 1 }); addLine(cmd.B, cmd.C); break;
+            }
+            case "circle": {
+              const cn = cmd.center || "O"; if (!pts[cn]) pts[cn] = { x: 0, y: 0 };
+              addCircle(cmd.id || "c1", pts[cn].x, pts[cn].y, +cmd.r || 10, !!cmd.dashed); break;
+            }
+            case "point_on_circle": {
+              const c = getC(cmd.circle); if (c) pts[cmd.name] = vPolar({ x: c.cx, y: c.cy }, c.r, +cmd.deg || 0); break;
+            }
+            case "opposite_on_circle": {
+              const c = getC(cmd.circle), op = pts[cmd.of]; if (c && op) pts[cmd.name] = { x: 2*c.cx - op.x, y: 2*c.cy - op.y }; break;
+            }
+            case "inscribed_angle_point": {
+              const c = getC(cmd.circle), fp = pts[cmd.from]; if (!c || !fp) break;
+              const b = Math.atan2(fp.y - c.cy, fp.x - c.cx) * DEG;
+              pts[cmd.name] = vPolar({ x: c.cx, y: c.cy }, c.r, b + (cmd.side === "ccw" ? 1 : -1) * 2 * (+cmd.angleDeg || 45)); break;
+            }
+            case "parallel_chord_point": {
+              const c = getC(cmd.circle), fp = pts[cmd.from], A = pts[cmd.refA], B = pts[cmd.refB]; if (!c || !fp || !A || !B) break;
+              const perp = Math.atan2(B.y - A.y, B.x - A.x) * DEG + 90;
+              const fd = Math.atan2(fp.y - c.cy, fp.x - c.cx) * DEG;
+              pts[cmd.name] = vPolar({ x: c.cx, y: c.cy }, c.r, 2*perp - fd); break;
+            }
+            case "parallel_chords": {
+              let c = getC(cmd.circle);
+              const r = +cmd.r || (c ? c.r : 10);
+              const cn = Object.keys(pts).find(k => c && Math.abs(pts[k].x-c.cx)<1e-3 && Math.abs(pts[k].y-c.cy)<1e-3) || "O";
+              if (!c) { if (!pts[cn]) pts[cn] = { x: 0, y: 0 }; addCircle(cmd.circle || "c1", pts[cn].x, pts[cn].y, r); c = getC(cmd.circle || "c1"); }
+              const same = !!cmd.sameSide;
+              const dist = cmd.dist != null ? +cmd.dist : null;
+              let d1 = null, d2 = null;
+              if (cmd.len1 != null) d1 = Math.sqrt(Math.max(0.01, r*r - (+cmd.len1/2)**2));
+              if (cmd.len2 != null) d2 = Math.sqrt(Math.max(0.01, r*r - (+cmd.len2/2)**2));
+              if (d1 == null && d2 != null && dist != null) d1 = Math.max(0.2, Math.min(r * 0.96, same ? d2 + dist : Math.abs(dist - d2)));
+              if (d2 == null && d1 != null && dist != null) d2 = Math.max(0.2, Math.min(r * 0.96, same ? d1 + dist : Math.abs(dist - d1)));
+              if (d1 == null) d1 = r * 0.6;
+              if (d2 == null) d2 = r * 0.8;
+              const h1 = Math.sqrt(Math.max(0.01, r*r - d1*d1)), h2 = Math.sqrt(Math.max(0.01, r*r - d2*d2));
+              const y1 = c.cy + d1, y2 = same ? c.cy + d2 : c.cy - d2;
+              const p1 = cmd.p1 || "P", p2 = cmd.p2 || "Q", q1 = cmd.q1 || "R", q2 = cmd.q2 || "S", m1 = cmd.m1 || "M", m2 = cmd.m2 || "N";
+              pts[p1] = { x: c.cx - h1, y: y1 }; pts[p2] = { x: c.cx + h1, y: y1 };
+              pts[q1] = { x: c.cx + h2, y: y2 }; pts[q2] = { x: c.cx - h2, y: y2 };
+              pts[m1] = { x: c.cx, y: y1 }; pts[m2] = { x: c.cx, y: y2 };
+              addLine(p1, p2, { parallel: true }); addLine(q2, q1, { parallel: true });
+              addLine(cn, m1, { dashed: true }); addLine(cn, m2, { dashed: true });
+              addLine(cn, p1, { dashed: true }); addLine(cn, q2, { dashed: true });
+              rightAngles.push({ p1: cn, v: m1, p2: p2 }, { p1: cn, v: m2, p2: q1 }); break;
+            }
+            case "chord_base_angle": {
+              const c = getC(cmd.circle); if (!c) break;
+              const baseAng = Math.max(4, Math.min(86, +cmd.baseAngleDeg || 50));
+              const halfCentral = 90 - baseAng;
+              const midDeg = cmd.midDeg != null ? +cmd.midDeg : 110;
+              const aName = cmd.a || "A", bName = cmd.b || "B";
+              pts[aName] = vPolar({ x: c.cx, y: c.cy }, c.r, midDeg + halfCentral);
+              pts[bName] = vPolar({ x: c.cx, y: c.cy }, c.r, midDeg - halfCentral);
+              addLine(aName, bName); break;
+            }
+            case "point_on_arc": {
+              const c = getC(cmd.circle), A = pts[cmd.a], B = pts[cmd.b]; if (!c || !A || !B) break;
+              const tA = Math.atan2(A.y - c.cy, A.x - c.cx) * DEG;
+              const tB = Math.atan2(B.y - c.cy, B.x - c.cx) * DEG;
+              const ccwSpan = ((tB - tA) % 360 + 360) % 360;
+              const minorStart = ccwSpan <= 180 ? tA : tB;
+              const minorSpan = ccwSpan <= 180 ? ccwSpan : 360 - ccwSpan;
+              const majorStart = ccwSpan <= 180 ? tB : tA;
+              const majorSpan = 360 - minorSpan;
+              const useMajor = String(cmd.arc || "minor").toLowerCase().startsWith("maj");
+              const start = useMajor ? majorStart : minorStart;
+              const span = useMajor ? majorSpan : minorSpan;
+              const pos = Math.max(0.15, Math.min(0.85, +(cmd.pos ?? 0.45)));
+              pts[cmd.name] = vPolar({ x: c.cx, y: c.cy }, c.r, start + span * pos); break;
+            }
+            case "point_on_seg": {
+              const A = pts[cmd.a], B = pts[cmd.b]; if (A && B) { const t = Math.max(0, Math.min(1, +(cmd.t ?? 0.5))); pts[cmd.name] = { x: A.x+(B.x-A.x)*t, y: A.y+(B.y-A.y)*t }; } break;
+            }
+            case "point_on_seg_angle": {
+              const A = pts[cmd.a], C = pts[cmd.b], P = pts[cmd.from]; if (!A || !C || !P) break;
+              const len = vDist(A, C); if (len < 1e-6) break;
+              const u = { x: (C.x - A.x) / len, y: (C.y - A.y) / len };
+              const n = { x: -u.y, y: u.x };
+              const xP = (P.x - A.x) * u.x + (P.y - A.y) * u.y;
+              const yP = Math.abs((P.x - A.x) * n.x + (P.y - A.y) * n.y);
+              const ang = Math.max(2, Math.min(178, +cmd.angleDeg || 60));
+              let s;
+              if (yP < 1e-4) s = len * 0.5;
+              else if (Math.abs(ang - 90) < 0.05) s = xP;
+              else if (cmd.at === cmd.b) s = xP - yP / Math.tan(ang * RAD);
+              else s = xP + yP / Math.tan(ang * RAD);
+              const t = Math.max(0.05, Math.min(0.95, s / len));
+              pts[cmd.name] = { x: A.x + (C.x - A.x) * t, y: A.y + (C.y - A.y) * t };
+              addLine(cmd.from, cmd.name); break;
+            }
+            case "midpoint": {
+              const A = pts[cmd.a], B = pts[cmd.b]; if (A && B) pts[cmd.name] = vMid(A, B); break;
+            }
+            case "foot_perp": {
+              const P = pts[cmd.from], A = pts[cmd.a], B = pts[cmd.b]; if (!P || !A || !B) break;
+              const ab = { x: B.x-A.x, y: B.y-A.y }, ap = { x: P.x-A.x, y: P.y-A.y }, t = (ap.x*ab.x+ap.y*ab.y)/(ab.x*ab.x+ab.y*ab.y||1);
+              pts[cmd.name] = { x: A.x+t*ab.x, y: A.y+t*ab.y }; addLine(cmd.from, cmd.name, { dashed: true });
+              const refLeg = vDist(pts[cmd.name], B) < 1e-3 ? cmd.a : cmd.b;
+              rightAngles.push({ p1: cmd.from, v: cmd.name, p2: refLeg }); break;
+            }
+            case "angle_bisector_foot": {
+              const A = pts[cmd.from], B = pts[cmd.b], C = pts[cmd.c]; if (!A || !B || !C) break;
+              const t = vDist(A, B) / (vDist(A, C) + vDist(A, B) || 1);
+              pts[cmd.name] = { x: B.x+(C.x-B.x)*t, y: B.y+(C.y-B.y)*t }; addLine(cmd.from, cmd.name); break;
+            }
+            case "extend": {
+              const A = pts[cmd.a], B = pts[cmd.b]; if (!A || !B) break;
+              const u = vUnit(B.x-A.x, B.y-A.y), d = +cmd.dist || vDist(A, B)*0.45;
+              pts[cmd.name] = { x: B.x+u.x*d, y: B.y+u.y*d }; addLine(cmd.b, cmd.name); break;
+            }
+            case "intersect": {
+              const A = pts[cmd.a], B = pts[cmd.b], C = pts[cmd.c], D = pts[cmd.d]; if (!A || !B || !C || !D) break;
+              const den = (A.x-B.x)*(C.y-D.y)-(A.y-B.y)*(C.x-D.x); if (Math.abs(den) < 1e-6) break;
+              const t = ((A.x-C.x)*(C.y-D.y)-(A.y-C.y)*(C.x-D.x))/den; pts[cmd.name] = { x: A.x+t*(B.x-A.x), y: A.y+t*(B.y-A.y) }; break;
+            }
+            case "incentre": case "incircle": {
+              const A = pts[cmd.a], B = pts[cmd.b], C = pts[cmd.c]; if (!A || !B || !C) break;
+              const a = vDist(B,C), b = vDist(A,C), c = vDist(A,B), s = (a+b+c)/2;
+              const I = { x: (a*A.x+b*B.x+c*C.x)/(a+b+c), y: (a*A.y+b*B.y+c*C.y)/(a+b+c) };
+              if (cmd.op === "incentre") pts[cmd.name || "I"] = I; else addCircle(cmd.id || "ci", I.x, I.y, Math.sqrt(Math.max(0, s*(s-a)*(s-b)*(s-c)))/(s||1)); break;
+            }
+            case "circumcentre": case "circumcircle": {
+              const A = pts[cmd.a], B = pts[cmd.b], C = pts[cmd.c]; if (!A || !B || !C) break;
+              const d = 2*(A.x*(B.y-C.y)+B.x*(C.y-A.y)+C.x*(A.y-B.y)); if (Math.abs(d)<1e-6) break;
+              const ux = ((A.x**2+A.y**2)*(B.y-C.y)+(B.x**2+B.y**2)*(C.y-A.y)+(C.x**2+C.y**2)*(A.y-B.y))/d;
+              const uy = ((A.x**2+A.y**2)*(C.x-B.x)+(B.x**2+B.y**2)*(A.x-C.x)+(C.x**2+C.y**2)*(B.x-A.x))/d;
+              if (cmd.op === "circumcentre") pts[cmd.name || "O"] = { x: ux, y: uy }; else addCircle(cmd.id || "co", ux, uy, vDist({ x: ux, y: uy }, A), true); break;
+            }
+            case "centroid": { const A=pts[cmd.a],B=pts[cmd.b],C=pts[cmd.c]; if(A&&B&&C) pts[cmd.name||"G"]={x:(A.x+B.x+C.x)/3,y:(A.y+B.y+C.y)/3}; break; }
+            case "orthocentre": {
+              const A=pts[cmd.a],B=pts[cmd.b],C=pts[cmd.c]; if(!A||!B||!C) break;
+              const fp=(P,U,V)=>{const ab={x:V.x-U.x,y:V.y-U.y},ap={x:P.x-U.x,y:P.y-U.y},t=(ap.x*ab.x+ap.y*ab.y)/(ab.x*ab.x+ab.y*ab.y||1);return{x:U.x+t*ab.x,y:U.y+t*ab.y};};
+              const fB=fp(B,A,C),fC=fp(C,A,B),den=(B.x-fB.x)*(C.y-fC.y)-(B.y-fB.y)*(C.x-fC.x);
+              if(Math.abs(den)>1e-6){const t=((B.x-C.x)*(C.y-fC.y)-(B.y-C.y)*(C.x-fC.x))/den;pts[cmd.name||"H"]={x:B.x+t*(fB.x-B.x),y:B.y+t*(fB.y-B.y)};} break;
+            }
+            case "tangent_from_ext": {
+              const c = getC(cmd.circle); if (!c) break;
+              const d = Math.max(c.r*1.2, +cmd.extDist || c.r*2.2);
+              pts[cmd.extName] = { x: c.cx + d, y: c.cy };
+              const phi = Math.acos(c.r / d) * DEG * (cmd.side === -1 ? -1 : 1);
+              pts[cmd.tName] = vPolar({ x: c.cx, y: c.cy }, c.r, phi);
+              const cn = Object.keys(pts).find(k => Math.abs(pts[k].x-c.cx)<1e-3 && Math.abs(pts[k].y-c.cy)<1e-3) || "O";
+              addLine(cmd.extName, cmd.tName); addLine(cn, cmd.tName, { dashed: true }); addLine(cn, cmd.extName, { dashed: true });
+              rightAngles.push({ p1: cn, v: cmd.tName, p2: cmd.extName }); break;
+            }
+            case "two_tangents_from_ext": {
+              const c = getC(cmd.circle); if (!c) break;
+              let d;
+              if (cmd.angleDeg != null && +cmd.angleDeg > 5 && +cmd.angleDeg < 175) {
+                d = c.r / Math.sin((+cmd.angleDeg / 2) * RAD);
+              } else {
+                d = Math.max(c.r*1.3, +cmd.extDist || c.r*2.1);
+              }
+              pts[cmd.extName] = { x: c.cx + d, y: c.cy };
+              const phi = Math.acos(Math.min(0.9999, c.r / d)) * DEG;
+              pts[cmd.t1] = vPolar({ x: c.cx, y: c.cy }, c.r, phi);
+              pts[cmd.t2] = vPolar({ x: c.cx, y: c.cy }, c.r, -phi);
+              const cn = Object.keys(pts).find(k => Math.abs(pts[k].x-c.cx)<1e-3 && Math.abs(pts[k].y-c.cy)<1e-3) || "O";
+              addLine(cmd.extName, cmd.t1, { tick: 1 }); addLine(cmd.extName, cmd.t2, { tick: 1 });
+              addLine(cn, cmd.t1, { dashed: true }); addLine(cn, cmd.t2, { dashed: true });
+              rightAngles.push({ p1: cn, v: cmd.t1, p2: cmd.extName }, { p1: cn, v: cmd.t2, p2: cmd.extName }); break;
+            }
+            case "two_circles_dct": {
+              const r1 = +cmd.r1 || 6, r2 = +cmd.r2 || 3, d = Math.max(Math.abs(r1-r2)+0.5, +cmd.d || r1+r2);
+              pts[cmd.c1] = { x: 0, y: 0 }; pts[cmd.c2] = { x: d, y: 0 };
+              addCircle("c1", 0, 0, r1); addCircle("c2", d, 0, r2);
+              const a = Math.acos((r1 - r2)/d) * DEG;
+              pts[cmd.t1] = vPolar(pts[cmd.c1], r1, a); pts[cmd.t2] = vPolar(pts[cmd.c2], r2, a);
+              addLine(cmd.t1, cmd.t2); addLine(cmd.c1, cmd.c2, { dashed: true });
+              addLine(cmd.c1, cmd.t1, { dashed: true }); addLine(cmd.c2, cmd.t2, { dashed: true });
+              rightAngles.push({ p1: cmd.c1, v: cmd.t1, p2: cmd.t2 }, { p1: cmd.c2, v: cmd.t2, p2: cmd.t1 }); break;
+            }
+            case "two_circles_tct": {
+              const r1 = +cmd.r1 || 6, r2 = +cmd.r2 || 4, d = Math.max(r1+r2+0.5, +cmd.d || r1+r2+3);
+              pts[cmd.c1] = { x: 0, y: 0 }; pts[cmd.c2] = { x: d, y: 0 };
+              addCircle("c1", 0, 0, r1); addCircle("c2", d, 0, r2);
+              const a = Math.acos((r1 + r2)/d) * DEG;
+              pts[cmd.t1] = vPolar(pts[cmd.c1], r1, a); pts[cmd.t2] = vPolar(pts[cmd.c2], r2, 180 + a);
+              addLine(cmd.t1, cmd.t2); addLine(cmd.c1, cmd.c2, { dashed: true });
+              addLine(cmd.c1, cmd.t1, { dashed: true }); addLine(cmd.c2, cmd.t2, { dashed: true });
+              rightAngles.push({ p1: cmd.c1, v: cmd.t1, p2: cmd.t2 }, { p1: cmd.c2, v: cmd.t2, p2: cmd.t1 }); break;
+            }
+            case "secants_from_ext": {
+              const c = getC(cmd.circle); if (!c) break;
+              const d = Math.max(c.r * 1.4, +cmd.extDist || c.r * 2.15);
+              const P = { x: c.cx + d, y: c.cy };
+              pts[cmd.extName || "P"] = P;
+              const maxAng = Math.asin(Math.min(0.86, 0.85 * c.r / d)) * DEG;
+              const castRay = (relDeg, nName, fName) => {
+                const cl = Math.max(-maxAng, Math.min(maxAng, relDeg));
+                const th = (180 + cl) * RAD;
+                const ux = Math.cos(th), uy = Math.sin(th);
+                const fx = P.x - c.cx, fy = P.y - c.cy;
+                const b = fx * ux + fy * uy;
+                const disc = Math.max(0.01, b*b - (fx*fx + fy*fy - c.r*c.r));
+                const tNear = -b - Math.sqrt(disc), tFar = -b + Math.sqrt(disc);
+                pts[nName] = { x: P.x + ux * tNear, y: P.y + uy * tNear };
+                pts[fName] = { x: P.x + ux * tFar, y: P.y + uy * tFar };
+                addLine(cmd.extName || "P", fName);
+              };
+              castRay(cmd.ang1 != null ? +cmd.ang1 : 14, cmd.a || "A", cmd.b || "B");
+              castRay(cmd.ang2 != null ? +cmd.ang2 : -16, cmd.c || "C", cmd.d || "D");
+              break;
+            }
+            case "tangent_and_secant": {
+              const c = getC(cmd.circle); if (!c) break;
+              const d = Math.max(c.r * 1.4, +cmd.extDist || c.r * 2.15);
+              const P = { x: c.cx + d, y: c.cy };
+              const extN = cmd.extName || "P", tN = cmd.tName || "T", aN = cmd.a || "A", bN = cmd.b || "B";
+              pts[extN] = P;
+              const phi = Math.acos(c.r / d) * DEG;
+              pts[tN] = vPolar({ x: c.cx, y: c.cy }, c.r, phi);
+              const cn = Object.keys(pts).find(k => Math.abs(pts[k].x-c.cx)<1e-3 && Math.abs(pts[k].y-c.cy)<1e-3) || "O";
+              addLine(extN, tN); addLine(cn, tN, { dashed: true });
+              rightAngles.push({ p1: cn, v: tN, p2: extN });
+              const maxAng = Math.asin(Math.min(0.84, 0.82 * c.r / d)) * DEG;
+              const rel = Math.max(-maxAng, Math.min(maxAng, cmd.secAng != null ? +cmd.secAng : -8));
+              const th = (180 + rel) * RAD, ux = Math.cos(th), uy = Math.sin(th);
+              const fx = P.x - c.cx, fy = P.y - c.cy, b = fx * ux + fy * uy;
+              const disc = Math.max(0.01, b*b - (fx*fx + fy*fy - c.r*c.r));
+              pts[aN] = { x: P.x + ux * (-b - Math.sqrt(disc)), y: P.y + uy * (-b - Math.sqrt(disc)) };
+              pts[bN] = { x: P.x + ux * (-b + Math.sqrt(disc)), y: P.y + uy * (-b + Math.sqrt(disc)) };
+              addLine(extN, bN); break;
+            }
+            case "tangent_at_point": {
+              const c = getC(cmd.circle), A = pts[cmd.at]; if (!c || !A) break;
+              const rad = vUnit(A.x - c.cx, A.y - c.cy);
+              const tu = { x: -rad.y, y: rad.x }, len = +cmd.len || c.r * 0.95;
+              const t1 = cmd.t1 || "P", t2 = cmd.t2 || "Q";
+              pts[t1] = { x: A.x + tu.x * len, y: A.y + tu.y * len };
+              pts[t2] = { x: A.x - tu.x * len, y: A.y - tu.y * len };
+              addLine(t1, t2); break;
+            }
+            case "concentric_tangent_chord": {
+              const cn = cmd.center || "O", R = +cmd.R || 10, r = Math.min(R * 0.9, Math.max(1, +cmd.r || 6));
+              if (!pts[cn]) pts[cn] = { x: 0, y: 0 };
+              const c0 = pts[cn];
+              addCircle("c_out", c0.x, c0.y, R); addCircle("c_in", c0.x, c0.y, r);
+              const half = Math.sqrt(Math.max(0.01, R*R - r*r));
+              const aN = cmd.a || "A", bN = cmd.b || "B", pN = cmd.p || "P";
+              pts[aN] = { x: c0.x - half, y: c0.y - r };
+              pts[bN] = { x: c0.x + half, y: c0.y - r };
+              pts[pN] = { x: c0.x, y: c0.y - r };
+              addLine(aN, bN); addLine(cn, pN, { dashed: true }); addLine(cn, aN, { dashed: true });
+              rightAngles.push({ p1: cn, v: pN, p2: bN }); break;
+            }
+            case "two_circles_intersect": {
+              const r1 = +cmd.r1 || 10, r2 = +cmd.r2 || 8;
+              const d = Math.max(Math.abs(r1 - r2) + 0.5, Math.min(r1 + r2 - 0.5, +cmd.d || (r1 + r2) * 0.72));
+              const c1 = cmd.c1 || "O1", c2 = cmd.c2 || "O2", p1 = cmd.p1 || "A", p2 = cmd.p2 || "B";
+              pts[c1] = { x: 0, y: 0 }; pts[c2] = { x: d, y: 0 };
+              addCircle("c1", 0, 0, r1); addCircle("c2", d, 0, r2);
+              const x = (r1*r1 - r2*r2 + d*d) / (2*d);
+              const h = Math.sqrt(Math.max(0.01, r1*r1 - x*x));
+              pts[p1] = { x, y: h }; pts[p2] = { x, y: -h };
+              addLine(p1, p2); addLine(c1, c2, { dashed: true });
+              addLine(c1, p1, { dashed: true }); addLine(c2, p1, { dashed: true });
+              if (cmd.m) { pts[cmd.m] = { x, y: 0 }; rightAngles.push({ p1: c1, v: cmd.m, p2: p1 }); }
+              break;
+            }
+            case "trapezium": {
+              const top = +cmd.top || 8, bot = +cmd.bottom || 14, h = +cmd.height || 6, dx = (bot-top)/2;
+              pts[cmd.D]={x:0,y:0}; pts[cmd.C]={x:bot,y:0}; pts[cmd.A]={x:dx,y:h}; pts[cmd.B]={x:dx+top,y:h};
+              addLine(cmd.A,cmd.B,{parallel:true}); addLine(cmd.D,cmd.C,{parallel:true}); addLine(cmd.B,cmd.C); addLine(cmd.D,cmd.A); break;
+            }
+            case "rhombus": {
+              const d1 = +cmd.d1 || 16, d2 = +cmd.d2 || 12;
+              pts[cmd.A]={x:0,y:d2/2}; pts[cmd.B]={x:d1/2,y:0}; pts[cmd.C]={x:0,y:-d2/2}; pts[cmd.D]={x:-d1/2,y:0};
+              addLine(cmd.A,cmd.B,{tick:1}); addLine(cmd.B,cmd.C,{tick:1}); addLine(cmd.C,cmd.D,{tick:1}); addLine(cmd.D,cmd.A,{tick:1});
+              addLine(cmd.A,cmd.C,{dashed:true}); addLine(cmd.B,cmd.D,{dashed:true}); break;
+            }
+            case "parallelogram": {
+              const b = +cmd.base || 10, s = +cmd.side || 7, ang = +cmd.ang || 65;
+              pts[cmd.D]={x:0,y:0}; pts[cmd.C]={x:b,y:0}; pts[cmd.A]={x:s*Math.cos(ang*RAD),y:s*Math.sin(ang*RAD)}; pts[cmd.B]={x:b+pts[cmd.A].x,y:pts[cmd.A].y};
+              addLine(cmd.A,cmd.B,{parallel:true}); addLine(cmd.D,cmd.C,{parallel:true}); addLine(cmd.B,cmd.C); addLine(cmd.D,cmd.A); break;
+            }
+            case "rectangle": {
+              const w = +cmd.w || 12, h = +cmd.h || 7;
+              pts[cmd.D]={x:0,y:0}; pts[cmd.C]={x:w,y:0}; pts[cmd.B]={x:w,y:h}; pts[cmd.A]={x:0,y:h};
+              addLine(cmd.A,cmd.B); addLine(cmd.B,cmd.C); addLine(cmd.C,cmd.D); addLine(cmd.D,cmd.A);
+              rightAngles.push({p1:cmd.A,v:cmd.D,p2:cmd.C},{p1:cmd.D,v:cmd.C,p2:cmd.B}); break;
+            }
+            case "regular_polygon": {
+              const n = Math.max(3, Math.min(12, +cmd.n || 6)), ns = [];
+              for (let i=0;i<n;i++){ const nm=String.fromCharCode(65+i); pts[nm]=vPolar({x:0,y:0},10,-90-180/n+i*360/n); ns.push(nm); }
+              for (let i=0;i<n;i++) addLine(ns[i], ns[(i+1)%n]); break;
+            }
+            case "line": addLine(cmd.a, cmd.b, cmd); break;
+            case "right_angle": rightAngles.push({ p1: cmd.p1, v: cmd.v, p2: cmd.p2 }); break;
+            case "arc": arcs.push({ p1: cmd.p1, v: cmd.v, p2: cmd.p2, label: cmd.label || "" }); break;
+            case "side_label": sideLabels.push({ a: cmd.a, b: cmd.b, label: cmd.label || "" }); break;
+          }
+        } catch {}
+      }
+      return { pts, circles: Object.values(circles), lines, rightAngles, arcs, sideLabels };
+    }
+
+    function renderScene(scene) {
+      const svg = $("canvasSvg");
+      svg.innerHTML = "";
+      const NS = "http://www.w3.org/2000/svg";
+      const el = (t, a = {}, p = null) => {
+        const n = document.createElementNS(NS, t);
+        for (const [k, v] of Object.entries(a)) if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+        if (p) p.appendChild(n); return n;
+      };
+      el("rect", { x: 0, y: 0, width: 600, height: 380, fill: "#fff" }, svg);
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const ex = (x, y) => { if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; };
+      Object.values(scene.pts).forEach(p => ex(p.x, p.y));
+      scene.circles.forEach(c => { ex(c.cx-c.r, c.cy-c.r); ex(c.cx+c.r, c.cy+c.r); });
+      if (!isFinite(minX)) return ["No geometry generated"];
+
+      const pad = 64;
+      const scale = Math.min((600 - pad*2) / Math.max(1e-3, maxX - minX), (380 - pad*2) / Math.max(1e-3, maxY - minY));
+      const cxM = (minX+maxX)/2, cyM = (minY+maxY)/2;
+      const toS = p => ({ x: 300 + (p.x - cxM)*scale, y: 190 - (p.y - cyM)*scale });
+      const sp = {}; Object.entries(scene.pts).forEach(([k, p]) => { sp[k] = toS(p); });
+      const vals = Object.values(sp), cent = { x: vals.reduce((s,p)=>s+p.x,0)/vals.length, y: vals.reduce((s,p)=>s+p.y,0)/vals.length };
+      const g = el("g", {}, svg);
+
+      // Screen-space obstacles + separate editable items list
+      let uidSeq = 1;
+      const nextEid = () => `el_${uidSeq++}`;
+      const editSnapshot = [];
+      const scircles = scene.circles.map((c, ci) => {
+        const sc = toS({ x: c.cx, y: c.cy });
+        return { cx: sc.x, cy: sc.y, r: c.r * scale, dashed: !!c.dashed, name: c.center || `C${ci+1}` };
+      });
+      const segs = [];
+      scircles.forEach(c => {
+        el("circle", { cx: c.cx.toFixed(1), cy: c.cy.toFixed(1), r: c.r.toFixed(1), fill: "none", stroke: "#000", "stroke-width": c.dashed ? 1.2 : 1.65, "stroke-dasharray": c.dashed ? "5,4" : undefined }, g);
+        editSnapshot.push({ id: nextEid(), type: "circle", cx: c.cx, cy: c.cy, r: c.r, dashed: c.dashed, name: `Circle (${c.name})` });
+      });
+      scene.lines.forEach(l => {
+        const a = sp[l.a], b = sp[l.b]; if (!a || !b) return;
+        segs.push({ a: l.a, b: l.b, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+        el("line", { x1: a.x.toFixed(1), y1: a.y.toFixed(1), x2: b.x.toFixed(1), y2: b.y.toFixed(1), stroke: "#000", "stroke-width": l.dashed ? 1.2 : 1.65, "stroke-dasharray": l.dashed ? "5,4" : undefined, "stroke-linecap": "round" }, g);
+        if (l.parallel) {
+          let pa = a, pb = b;
+          if (pb.x < pa.x - 1e-3 || (Math.abs(pb.x - pa.x) <= 1e-3 && pb.y < pa.y)) { pa = b; pb = a; }
+          const u = vUnit(pb.x-pa.x, pb.y-pa.y), n = { x: -u.y, y: u.x }, c = { x: pa.x+(pb.x-pa.x)*0.68, y: pa.y+(pb.y-pa.y)*0.68 }, s = 6;
+          el("polyline", { points: `${c.x-u.x*s+n.x*s*0.65},${c.y-u.y*s+n.y*s*0.65} ${c.x},${c.y} ${c.x-u.x*s-n.x*s*0.65},${c.y-u.y*s-n.y*s*0.65}`, fill: "none", stroke: "#000", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+        }
+        if (l.tick) {
+          const u = vUnit(b.x-a.x, b.y-a.y), n = { x: -u.y, y: u.x }, m = vMid(a, b);
+          el("line", { x1: m.x-n.x*5, y1: m.y-n.y*5, x2: m.x+n.x*5, y2: m.y+n.y*5, stroke: "#000", "stroke-width": 1.3, "stroke-linecap": "round" }, g);
+        }
+        editSnapshot.push({ id: nextEid(), type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, dashed: !!l.dashed, parallel: !!l.parallel, tick: !!l.tick, name: `Line ${l.a}${l.b}` });
+      });
+      scene.rightAngles.forEach(ra => {
+        const p1 = sp[ra.p1], v = sp[ra.v], p2 = sp[ra.p2]; if (!p1 || !v || !p2) return;
+        const u1 = vUnit(p1.x-v.x, p1.y-v.y), u2 = vUnit(p2.x-v.x, p2.y-v.y), s = 9.5;
+        const a = { x: v.x+u1.x*s, y: v.y+u1.y*s }, b = { x: a.x+u2.x*s, y: a.y+u2.y*s }, c = { x: v.x+u2.x*s, y: v.y+u2.y*s };
+        el("polyline", { points: `${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y}`, fill: "none", stroke: "#000", "stroke-width": 1.1, "stroke-linejoin": "round" }, g);
+        editSnapshot.push({ id: nextEid(), type: "right_angle", pts: [a, b, c], name: `90° Box (${ra.v})` });
+      });
+
+      // Draw crisp vertex dots with subtle white outer ring (below text halos)
+      const dots = Object.entries(sp).map(([k, p]) => {
+        el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 2.6, fill: "#000", stroke: "#fff", "stroke-width": 0.9 }, g);
+        editSnapshot.push({ id: nextEid(), type: "dot", x: p.x, y: p.y, r: 2.6, name: `Point ${k}` });
+        return { k, x: p.x, y: p.y };
+      });
+
+      // Draw angle arcs & run Angle Verify Guard
+      const issues = [];
+      const arcMeta = [];
+      scene.arcs.forEach((ar, i) => {
+        const p1 = sp[ar.p1], v = sp[ar.v], p2 = sp[ar.p2]; if (!p1 || !v || !p2) return;
+        let a1 = Math.atan2(p1.y-v.y, p1.x-v.x), a2 = Math.atan2(p2.y-v.y, p2.x-v.x), df = normRad(a2-a1);
+        if (df > Math.PI) { [a1, a2] = [a2, a1]; df = normRad(a2-a1); }
+        const maxLeg = Math.min(vDist(v, p1), vDist(v, p2));
+        const r = Math.max(12, Math.min(24, maxLeg * 0.48));
+        const dPath = `M ${v.x+r*Math.cos(a1)} ${v.y+r*Math.sin(a1)} A ${r} ${r} 0 0 1 ${v.x+r*Math.cos(a2)} ${v.y+r*Math.sin(a2)}`;
+        el("path", { d: dPath, fill: "none", stroke: "#000", "stroke-width": 1.1, "stroke-linecap": "round" }, g);
+        editSnapshot.push({ id: nextEid(), type: "arc", d: dPath, cx: v.x, cy: v.y, r, a1, a2, name: `Arc ∠${ar.p1}${ar.v}${ar.p2}` });
+        if (ar.label) {
+          arcMeta.push({ i, v, a1, df, r, label: String(ar.label) });
+          const nm = String(ar.label).match(/^([0-9.]+)\s*°?$/);
+          if (nm) {
+            const actual = df*DEG, target = parseFloat(nm[1]);
+            if (Math.abs(actual - target) > 5) issues.push(`∠${ar.p1}${ar.v}${ar.p2} labeled ${target}° but drawn at ${actual.toFixed(1)}°.`);
+          }
+        }
+      });
+
+      // ---------- Smart Collision-Free Label Placer ----------
+      const distPtSeg = (px, py, s) => {
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx*dx + dy*dy;
+        if (l2 < 1e-6) return Math.hypot(px - s.x1, py - s.y1);
+        const t = Math.max(0, Math.min(1, ((px - s.x1)*dx + (py - s.y1)*dy) / l2));
+        return Math.hypot(px - (s.x1 + t*dx), py - (s.y1 + t*dy));
+      };
+      const segIntersectsRect = (s, l, t, r, b) => {
+        let t0 = 0, t1 = 1;
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+        const checks = [[-dx, s.x1 - l], [dx, r - s.x1], [-dy, s.y1 - t], [dy, b - s.y1]];
+        for (const [p, q] of checks) {
+          if (Math.abs(p) < 1e-9) { if (q < 0) return false; }
+          else {
+            const u = q / p;
+            if (p < 0) { if (u > t1) return false; if (u > t0) t0 = u; }
+            else { if (u < t0) return false; if (u < t1) t1 = u; }
+          }
+        }
+        return t0 <= t1;
+      };
+      const estSize = (text, isVar) => {
+        const s = String(text);
+        const fs = isVar ? 14.5 : 12.5;
+        let w = 0;
+        for (const ch of s) {
+          if ("il1.,'".includes(ch)) w += fs * 0.30;
+          else if ("WMwm".includes(ch)) w += fs * 0.88;
+          else if (ch === " ") w += fs * 0.28;
+          else if (ch === "°") w += fs * 0.36;
+          else w += fs * 0.64;
+        }
+        return { w: Math.max(12, w + 4), h: fs + 2 };
+      };
+      const scoreBox = (x, y, sz, others, skipIdx, prefX, prefY, distWeight) => {
+        const hw = sz.w / 2, hh = sz.h / 2;
+        const l = x - hw, r = x + hw, t = y - hh, b = y + hh;
+        let score = 0;
+        // Keep safely inside canvas border
+        if (l < 10) score += 20000 + (10 - l) * 600;
+        if (r > 590) score += 20000 + (r - 590) * 600;
+        if (t < 10) score += 20000 + (10 - t) * 600;
+        if (b > 370) score += 20000 + (b - 370) * 600;
+        // 1. Avoid overlapping other labels (highest priority)
+        for (let j = 0; j < others.length; j++) {
+          if (j === skipIdx) continue;
+          const o = others[j];
+          const ox = (hw + o.w/2 + 5) - Math.abs(x - o.x);
+          const oy = (hh + o.h/2 + 4) - Math.abs(y - o.y);
+          if (ox > 0 && oy > 0) {
+            score += 120000 + ox * oy * 120;
+          } else {
+            const gap = Math.max(-ox, -oy);
+            if (gap < 4) score += (4 - gap) * 18;
+          }
+        }
+        // 2. Avoid crossing or grazing line segments
+        for (const s of segs) {
+          if (segIntersectsRect(s, l - 1.5, t - 1.5, r + 1.5, b + 1.5)) {
+            score += 14000;
+          } else {
+            const dMin = Math.min(
+              distPtSeg(x, y, s),
+              distPtSeg(l, t, s), distPtSeg(r, t, s),
+              distPtSeg(l, b, s), distPtSeg(r, b, s)
+            );
+            if (dMin < 5.5) score += (5.5 - dMin) * (5.5 - dMin) * 80;
+          }
+        }
+        // 3. Avoid crossing or grazing circle circumferences
+        for (const c of scircles) {
+          const cxC = Math.max(l, Math.min(x, r));
+          const cyC = Math.max(t, Math.min(y, b));
+          const minD = Math.hypot(cxC - c.cx, cyC - c.cy);
+          const maxD = Math.max(
+            Math.hypot(l - c.cx, t - c.cy), Math.hypot(r - c.cx, t - c.cy),
+            Math.hypot(l - c.cx, b - c.cy), Math.hypot(r - c.cx, b - c.cy)
+          );
+          if (minD - 1.5 <= c.r && c.r <= maxD + 1.5) {
+            score += 10000;
+          } else {
+            const clear = Math.min(Math.abs(minD - c.r), Math.abs(maxD - c.r));
+            if (clear < 5) score += (5 - clear) * (5 - clear) * 65;
+          }
+        }
+        // 4. Avoid covering vertex dots
+        for (const d of dots) {
+          const cxC = Math.max(l, Math.min(d.x, r));
+          const cyC = Math.max(t, Math.min(d.y, b));
+          const dist = Math.hypot(cxC - d.x, cyC - d.y);
+          if (dist < 4.5) score += 16000 + (4.5 - dist) * 800;
+          else if (dist < 8) score += (8 - dist) * 25;
+        }
+        // 5. Stay close to preferred textbook anchor
+        score += Math.hypot(x - prefX, y - prefY) * distWeight;
+        return score;
+      };
+
+      const labelTasks = [];
+
+      // Task group 1: Vertex labels (widest angular gap + tight 360° ring near actual dot)
+      dots.forEach(d => {
+        const k = d.k, p = { x: d.x, y: d.y };
+        const sz = estSize(k, true);
+        const rays = [];
+        segs.forEach(s => {
+          if (s.a === k) rays.push(Math.atan2(s.y2 - s.y1, s.x2 - s.x1));
+          else if (s.b === k) rays.push(Math.atan2(s.y1 - s.y2, s.x1 - s.x2));
+          else if (distPtSeg(p.x, p.y, s) < 2.2) {
+            // Segment passes THROUGH vertex k (e.g., midpoint M on chord PQ!)
+            rays.push(Math.atan2(s.y2 - s.y1, s.x2 - s.x1));
+            rays.push(Math.atan2(s.y1 - s.y2, s.x1 - s.x2));
+          }
+        });
+        let outAng = Math.atan2(p.y - cent.y, p.x - cent.x);
+        let onCircle = false;
+        scircles.forEach(c => {
+          const dc = Math.hypot(p.x - c.cx, p.y - c.cy);
+          if (Math.abs(dc - c.r) < 3) {
+            onCircle = true;
+            const radAng = Math.atan2(p.y - c.cy, p.x - c.cx);
+            outAng = radAng;
+            rays.push(radAng + Math.PI/2, radAng - Math.PI/2, radAng + Math.PI);
+          }
+        });
+        const prefX = p.x + Math.cos(outAng) * 17;
+        const prefY = p.y + Math.sin(outAng) * 17;
+        const cands = [{ x: prefX, y: prefY, bias: -12 }];
+        if (rays.length >= 2) {
+          const sr = rays.map(a => normRad(a)).sort((a, b) => a - b);
+          const gaps = [];
+          for (let i = 0; i < sr.length; i++) {
+            const a = sr[i], b = i + 1 < sr.length ? sr[i+1] : sr[0] + Math.PI*2;
+            gaps.push({ mid: a + (b - a)/2, span: b - a });
+          }
+          gaps.sort((a, b) => b.span - a.span);
+          gaps.slice(0, 3).forEach((gp, gi) => {
+            [15, 19, 23].forEach(rad => {
+              cands.push({ x: p.x + Math.cos(gp.mid)*rad, y: p.y + Math.sin(gp.mid)*rad, bias: gi === 0 ? -18 : -8 });
+            });
+          });
+        }
+        // Keep vertex label tight to its OWN dot (never fly 42px away onto a circle arc!)
+        const ringRadii = onCircle ? [16, 20, 25] : [14, 18, 22, 26];
+        ringRadii.forEach(rad => {
+          for (let deg = 0; deg < 360; deg += 15) {
+            const a = deg * RAD;
+            cands.push({ x: p.x + Math.cos(a)*rad, y: p.y + Math.sin(a)*rad, bias: 0 });
+          }
+        });
+        labelTasks.push({ key: `pt_${k}`, text: k, isVar: true, sz, prefX, prefY, distWeight: 4.5, cands });
+      });
+
+      // Task group 2: Angle labels FIRST so they stay strictly inside their own angle wedge
+      arcMeta.forEach(am => {
+        const sz = estSize(am.label, false);
+        const ma = am.a1 + am.df / 2;
+        const halfDf = Math.max(0.08, am.df / 2);
+        // Push narrow-angle labels slightly farther out along the bisector where rays spread apart
+        const minFitR = (Math.max(sz.w, sz.h) * 0.56) / Math.sin(Math.min(Math.PI/2, halfDf));
+        const idealR = Math.max(am.r + 14, Math.min(54, minFitR + 2));
+        const prefX = am.v.x + idealR * Math.cos(ma), prefY = am.v.y + idealR * Math.sin(ma);
+        const cands = [];
+        const radii = [idealR, idealR + 7, idealR + 14, Math.max(18, idealR - 5), idealR + 22];
+        const dAngs = [0, -0.12, 0.12, -0.22, 0.22].filter(da => Math.abs(da) < halfDf * 0.78 || da === 0);
+        radii.forEach(rad => {
+          dAngs.forEach(da => {
+            cands.push({ x: am.v.x + rad * Math.cos(ma + da), y: am.v.y + rad * Math.sin(ma + da), bias: da === 0 ? -10 : 6 });
+          });
+        });
+        labelTasks.push({ key: `arc_${am.i}`, text: am.label, isVar: false, sz, prefX, prefY, distWeight: 3.2, cands });
+      });
+
+      // Task group 3: Side labels (flexibly slide or hop to open opposite side of segment)
+      scene.sideLabels.forEach((sl, i) => {
+        const a = sp[sl.a], b = sp[sl.b]; if (!a || !b || !sl.label) return;
+        const sz = estSize(sl.label, false);
+        const u = vUnit(b.x - a.x, b.y - a.y);
+        let n = { x: -u.y, y: u.x };
+        const m0 = vMid(a, b);
+        if ((m0.x+n.x-cent.x)**2+(m0.y+n.y-cent.y)**2 < (m0.x-n.x-cent.x)**2+(m0.y-n.y-cent.y)**2) n = { x: -n.x, y: -n.y };
+        const prefX = m0.x + n.x * 18, prefY = m0.y + n.y * 18;
+        const cands = [];
+        [0.5, 0.4, 0.6, 0.32, 0.68].forEach(t => {
+          const px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
+          [16, 21, 27, 33].forEach(off => {
+            cands.push({ x: px + n.x * off, y: py + n.y * off, bias: -8 });
+            cands.push({ x: px - n.x * off, y: py - n.y * off, bias: 6 });
+          });
+        });
+        labelTasks.push({ key: `sl_${i}`, text: sl.label, isVar: false, sz, prefX, prefY, distWeight: 1.1, cands });
+      });
+
+      // Greedy initial placement
+      const placed = [];
+      labelTasks.forEach(task => {
+        let best = { x: task.prefX, y: task.prefY, score: Infinity };
+        for (const c of task.cands) {
+          const sc = scoreBox(c.x, c.y, task.sz, placed, -1, task.prefX, task.prefY, task.distWeight) + (c.bias || 0);
+          if (sc < best.score) best = { x: c.x, y: c.y, score: sc };
+        }
+        placed.push({ x: best.x, y: best.y, w: task.sz.w, h: task.sz.h, task });
+      });
+
+      // 2-pass polish to resolve any 3-way crowding
+      for (let pass = 0; pass < 2; pass++) {
+        let improved = false;
+        for (let idx = 0; idx < placed.length; idx++) {
+          const item = placed[idx], task = item.task;
+          const curScore = scoreBox(item.x, item.y, task.sz, placed, idx, task.prefX, task.prefY, task.distWeight);
+          if (curScore < 300) continue;
+          let best = { x: item.x, y: item.y, score: curScore };
+          for (const c of task.cands) {
+            const sc = scoreBox(c.x, c.y, task.sz, placed, idx, task.prefX, task.prefY, task.distWeight) + (c.bias || 0);
+            if (sc < best.score - 1) best = { x: c.x, y: c.y, score: sc };
+          }
+          if (best.x !== item.x || best.y !== item.y) {
+            item.x = best.x; item.y = best.y; improved = true;
+          }
+        }
+        if (!improved) break;
+      }
+
+      // Render all placed labels cleanly on top in crisp Arial
+      placed.forEach(({ x, y, task }) => {
+        const off = labelOffsets[task.key] || { dx: 0, dy: 0 };
+        const fx = x + off.dx, fy = y + off.dy;
+        const fs = task.isVar ? 14.5 : 12.5;
+        const fw = task.text === "?" ? "700" : (task.isVar ? "600" : "500");
+        const t = el("text", {
+          x: fx.toFixed(1),
+          y: fy.toFixed(1),
+          "font-family": "Arial, Helvetica, sans-serif",
+          "font-style": "normal",
+          "font-size": fs,
+          "font-weight": fw,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: "#000",
+          class: "bw-halo draggable-label",
+          "data-key": task.key,
+          "data-bx": x,
+          "data-by": y
+        }, g);
+        t.textContent = task.text;
+        const kind = task.key.startsWith("pt_") ? "Letter" : (task.key.startsWith("arc_") ? "Angle" : "Label");
+        editSnapshot.push({ id: nextEid(), type: "text", x: fx, y: fy, text: task.text, fontSize: fs, fontWeight: fw, key: task.key, name: `${kind} "${task.text}"` });
+      });
+
+      window.__lastItems = editSnapshot;
+      window.__usingManualItems = false;
+      attachDrag();
+      return issues;
+    }
+
+    let drag = null;
+    function attachDrag() {
+      const svg = $("canvasSvg");
+      svg.querySelectorAll(".draggable-label").forEach(n => {
+        n.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+          const sp = pt.matrixTransform(svg.getScreenCTM().inverse());
+          const key = n.getAttribute("data-key"), pr = labelOffsets[key] || { dx: 0, dy: 0 };
+          drag = { n, key, sx: sp.x, sy: sp.y, pdx: pr.dx, pdy: pr.dy }; n.setPointerCapture(e.pointerId);
+        });
+        n.addEventListener("pointermove", e => {
+          if (!drag || drag.n !== n) return;
+          const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+          const sp = pt.matrixTransform(svg.getScreenCTM().inverse());
+          const dx = drag.pdx+(sp.x-drag.sx), dy = drag.pdy+(sp.y-drag.sy);
+          labelOffsets[drag.key] = { dx, dy };
+          const nx = parseFloat(n.getAttribute("data-bx"))+dx, ny = parseFloat(n.getAttribute("data-by"))+dy;
+          n.setAttribute("x", nx.toFixed(1));
+          n.setAttribute("y", ny.toFixed(1));
+          if (window.__lastItems) {
+            const m = window.__lastItems.find(it => it.type === "text" && it.key === drag.key);
+            if (m) { m.x = nx; m.y = ny; }
+          }
+        });
+        n.addEventListener("pointerup", () => { drag = null; });
+      });
+    }
+
+    // =========================================================================
+    // STEP 3: FULL QUESTION-VS-DIAGRAM DETERMINISTIC AUDIT GUARD
+    // =========================================================================
+    function segmentsCoverPair(n1, n2, scene) {
+      const p1 = scene.pts[n1], p2 = scene.pts[n2];
+      if (!p1 || !p2) return false;
+      const d12 = vDist(p1, p2);
+      if (d12 < 1e-4) return false;
+      const ux = (p2.x - p1.x) / d12, uy = (p2.y - p1.y) / d12;
+      for (const l of scene.lines) {
+        if ((l.a === n1 && l.b === n2) || (l.a === n2 && l.b === n1)) return true;
+        const a = scene.pts[l.a], b = scene.pts[l.b];
+        if (!a || !b) continue;
+        const abLen = vDist(a, b);
+        if (abLen < 1e-4) continue;
+        const lx = (b.x - a.x) / abLen, ly = (b.y - a.y) / abLen;
+        if (Math.abs(ux * ly - uy * lx) > 0.03) continue;
+        const perp1 = Math.abs((p1.x - a.x) * ly - (p1.y - a.y) * lx);
+        const perp2 = Math.abs((p2.x - a.x) * ly - (p2.y - a.y) * lx);
+        if (perp1 > Math.max(0.25, abLen * 0.03) || perp2 > Math.max(0.25, abLen * 0.03)) continue;
+        const t1 = ((p1.x - a.x) * lx + (p1.y - a.y) * ly) / abLen;
+        const t2 = ((p2.x - a.x) * lx + (p2.y - a.y) * ly) / abLen;
+        if (t1 >= -0.04 && t1 <= 1.04 && t2 >= -0.04 && t2 <= 1.04) return true;
+      }
+      // Check BFS over collinear edges (e.g. A-M + M-B covers A-B)
+      const adj = new Map();
+      for (const l of scene.lines) {
+        const a = scene.pts[l.a], b = scene.pts[l.b];
+        if (!a || !b) continue;
+        const abLen = vDist(a, b);
+        if (abLen < 1e-4) continue;
+        const lx = (b.x - a.x) / abLen, ly = (b.y - a.y) / abLen;
+        if (Math.abs(ux * ly - uy * lx) > 0.03) continue;
+        const perp = Math.abs((l.a === n1 ? 0 : ((a.x - p1.x) * uy - (a.y - p1.y) * ux)));
+        if (perp > Math.max(0.25, d12 * 0.03)) continue;
+        if (!adj.has(l.a)) adj.set(l.a, []);
+        if (!adj.has(l.b)) adj.set(l.b, []);
+        adj.get(l.a).push(l.b);
+        adj.get(l.b).push(l.a);
+      }
+      const seen = new Set([n1]), stack = [n1];
+      while (stack.length) {
+        const cur = stack.pop();
+        if (cur === n2) return true;
+        for (const nxt of (adj.get(cur) || [])) {
+          if (!seen.has(nxt)) { seen.add(nxt); stack.push(nxt); }
+        }
+      }
+      return false;
+    }
+
+    function auditQuestionVsScene(q, scene) {
+      const errs = [];
+      const text = String(q || "");
+      const ptKeys = new Set(Object.keys(scene.pts || {}));
+
+      // A. Named lines (diameter AD, chord AC, tangent PT, secant PAB, diagonal AC) — uppercase pair ONLY
+      const namedLineRe = /\b([Dd]iameter|[Cc]hord|[Tt]angent|[Ss]ecant|[Dd]iagonal)\s+([A-Z]{2})\b/g;
+      let m;
+      while ((m = namedLineRe.exec(text)) !== null) {
+        const kind = m[1].toLowerCase(), seg = m[2];
+        if (!ptKeys.has(seg[0]) || !ptKeys.has(seg[1])) {
+          errs.push(`Missing ${kind} endpoints ${seg} from question.`);
+        } else if (!segmentsCoverPair(seg[0], seg[1], scene)) {
+          errs.push(`${kind} ${seg} mentioned in question is NOT drawn as a line.`);
+        }
+      }
+      const isLineRe = /\b([A-Z]{2})\s+is\s+(?:a|the)\s+([Dd]iameter|[Cc]hord|[Tt]angent|[Ss]ecant|[Dd]iagonal)\b/g;
+      while ((m = isLineRe.exec(text)) !== null) {
+        const seg = m[1], kind = m[2].toLowerCase();
+        if (!ptKeys.has(seg[0]) || !ptKeys.has(seg[1])) {
+          errs.push(`Missing ${kind} endpoints ${seg} from question.`);
+        } else if (!segmentsCoverPair(seg[0], seg[1], scene)) {
+          errs.push(`${kind} ${seg} mentioned in question is NOT drawn as a line.`);
+        }
+      }
+
+      // B. Explicit angle values in question
+      const allArcLabels = scene.arcs.map(a => String(a.label || ""));
+      const angValRe = /\b(\d+(?:\.\d+)?)\s*(?:°|deg(?:rees?)?)\b/gi;
+      const seenDegs = new Set();
+      while ((m = angValRe.exec(text)) !== null) {
+        const val = parseFloat(m[1]);
+        if (seenDegs.has(val)) continue;
+        seenDegs.add(val);
+        if (Math.abs(val - 90) < 0.1) {
+          const has90 = scene.rightAngles.length > 0 || allArcLabels.some(l => l.includes("90"));
+          if (!has90) errs.push(`Right angle 90° from question is missing.`);
+        } else {
+          const hasAng = allArcLabels.some(l => Math.abs(parseFloat(l) - val) < 0.5);
+          if (!hasAng) errs.push(`Given angle ${val}° from question is missing an arc label.`);
+        }
+      }
+
+      // C. Explicit segment measurements (e.g. OB = 7 cm, AB = 24 cm)
+      const allSideLabels = scene.sideLabels.map(s => String(s.label || ""));
+      const segLenRe = /\b([A-Z]{2})\s*=\s*(\d+(?:\.\d+)?)\s*(?:cm|m|mm|units?)?\b/g;
+      while ((m = segLenRe.exec(text)) !== null) {
+        const seg = m[1], num = m[2];
+        if (seg === "CM" || seg === "MM" || seg === "KM") continue;
+        if (!ptKeys.has(seg[0]) || !ptKeys.has(seg[1])) {
+          errs.push(`Missing points for ${seg} = ${num}.`);
+        } else if (!allSideLabels.some(l => l.includes(num))) {
+          errs.push(`Missing side_label "${num}" on segment ${seg}.`);
+        }
+      }
+
+      // D. Explicit circle radius number (e.g. "radius 10 cm") -> must appear as sideLabel!
+      if (scene.circles.length) {
+        const radRe = /\bradius\s+(?:of\s+)?(?:is\s+)?(\d+(?:\.\d+)?)\s*(?:cm|m|mm|units?)?\b/gi;
+        while ((m = radRe.exec(text)) !== null) {
+          const num = m[1];
+          if (!allSideLabels.some(l => l.includes(num))) {
+            errs.push(`Circle radius "${num}" mentioned in question has no drawn/labeled radius line.`);
+          }
+        }
+      }
+
+      // E. Minor vs Major sector/arc geometry check
+      const arcMatch = text.match(/\b(minor|major)\s+(sector|arc|segment)\b/i);
+      const chordMatch = text.match(/\b[Cc]hord\s+([A-Z]{2})\b/) || text.match(/\b([A-Z]{2})\s+is\s+(?:a|the)\s+[Cc]hord\b/);
+      if (arcMatch && chordMatch && scene.circles.length === 1) {
+        const wantMinor = arcMatch[1].toLowerCase() === "minor";
+        const c = scene.circles[0];
+        const ch = chordMatch[1].toUpperCase();
+        const A = scene.pts[ch[0]], B = scene.pts[ch[1]];
+        const O = { x: c.cx, y: c.cy };
+        if (A && B && vDist(A, B) < 1.98 * c.r) {
+          const sO = (B.x - A.x) * (O.y - A.y) - (B.y - A.y) * (O.x - A.x);
+          for (const [k, P] of Object.entries(scene.pts)) {
+            if (k === ch[0] || k === ch[1]) continue;
+            if (Math.abs(vDist(P, O) - c.r) > c.r * 0.08) continue;
+            if (!segmentsCoverPair(k, ch[0], scene) && !segmentsCoverPair(k, ch[1], scene)) continue;
+            const sP = (B.x - A.x) * (P.y - A.y) - (B.y - A.y) * (P.x - A.x);
+            if (wantMinor && sO * sP > 0) {
+              errs.push(`Point ${k} is on the MAJOR arc/sector of chord ${ch} instead of the MINOR arc/sector. Use point_on_arc with "arc":"minor".`);
+            } else if (!wantMinor && sO * sP < 0) {
+              errs.push(`Point ${k} is on the MINOR arc/sector of chord ${ch} instead of the MAJOR arc/sector. Use point_on_arc with "arc":"major".`);
+            }
+          }
+        }
+      }
+
+      // F. Asked unknown "?" label check (for specific side or angle queries)
+      const asksTarget = /(?:find|what is|value of|measure of|length of)\s+(?:∠\s*[A-Z]{1,3}|angle\s+[A-Z]{1,3}|[A-Z]{2}\b|\bx\b)/i.test(text);
+      if (asksTarget) {
+        const hasMark = [...allArcLabels, ...allSideLabels].some(l => l.includes("?") || /^x(\s*cm)?$/i.test(l.trim()));
+        if (!hasMark) errs.push(`Question asks to find a value, but no "?" label was placed on the target angle/side.`);
+      }
+
+      return errs;
+    }
+
+    // =========================================================================
+    // STEP 1 + STEP 4: GEMINI CALLER & VISION LOOK-AND-FIX (STRICT SELECTED MODEL)
+    // =========================================================================
+    function parseJson(txt) {
+      const clean = txt.replace(/```json|```/gi, "").trim();
+      const s = clean.indexOf("{"), e = clean.lastIndexOf("}");
+      if (s === -1 || e === -1) throw new Error("Invalid response from Gemini.");
+      return JSON.parse(clean.slice(s, e + 1));
+    }
+
+    async function callGemini(userPrompt, systemPrompt = BACKEND_SYSTEM_PROMPT, partsExtra = []) {
+      if (!cfg.apiKey) throw new Error("Pehle upar '⚙ API Key' me apni Gemini API key save karo.");
+      const m = cfg.model || "gemini-3.5-flash-lite";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const parts = [{ text: userPrompt }, ...partsExtra];
+      const res = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json" }
+        })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        return parseJson(d?.candidates?.[0]?.content?.parts?.[0]?.text || "");
+      }
+      const errBody = await res.text();
+      if (res.status === 503 || res.status === 429) {
+        throw new Error(`${m} busy/limit (${res.status}). Automatic switch band hai — chaaho to '⚙ API Key' dropdown se manually dusra model (3.1-flash-lite / 3.8-flash) choose karo.`);
+      }
+      throw new Error(`Gemini (${res.status}) [${m}]: ${errBody}`);
+    }
+
+    function renderSvgToDataUrl(svgEl, w = 900, h = 570) {
+      return new Promise((resolve, reject) => {
+        let s = new XMLSerializer().serializeToString(svgEl);
+        if (!s.includes("xmlns=")) s = s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+        // Ensure explicit pixel dimensions even when parent container is hidden
+        if (!/\bwidth=/.test(s.slice(0, 120))) s = s.replace("<svg", `<svg width="${w}" height="${h}"`);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const ctx = c.getContext("2d"), img = new Image();
+        img.onload = () => {
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/png"));
+        };
+        img.onerror = () => reject(new Error("SVG rasterize failed"));
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+      });
+    }
+
+    async function callGeminiVisionCheck(q, prog) {
+      const dataUrl = await renderSvgToDataUrl($("canvasSvg"), 900, 570);
+      const b64 = dataUrl.split(",")[1];
+      const visionPrompt = `You are a strict Geometry Diagram Inspector inspecting the ATTACHED PNG DIAGRAM against the question and current commands JSON.
+
+Question:
+${q}
+
+Current JSON:
+${JSON.stringify(prog)}
+
+Check the ATTACHED IMAGE visually very carefully:
+1. Is EVERY line/diameter/chord/radius/tangent/secant/diagonal/altitude mentioned in the question clearly drawn?
+2. Is EVERY given length label, degree label, and "?" present and attached to the right angle/side?
+3. Are ALL positional constraints obeyed visually (minor vs major arc/sector, same vs opposite side of centre, point order, acute vs obtuse angle)?
+4. Are there any wrong/invented extra labels (like unasked "r")?
+
+If EVERYTHING in the attached image is accurate and matches the question cleanly, return ONLY:
+{"ok":true}
+
+If ANY detail is wrong or missing, return ONLY corrected JSON using ONLY the valid backend commands defined in your system instructions:
+{"ok":false,"issues":["short description"],"checklist":{...},"commands":[...]}`;
+      const visionSys = `MODE: VISION DIAGRAM INSPECTOR (overrides TASK schema below — return ONLY {"ok":true} OR {"ok":false,"issues":[...],"checklist":{...},"commands":[...]} using the commands documented below).\n\n${BACKEND_SYSTEM_PROMPT}`;
+      return await callGemini(visionPrompt, visionSys, [{ inlineData: { mimeType: "image/png", data: b64 } }]);
+    }
+
+    function showPanel(mode) {
+      ["emptyBox", "loadingBox", "errorBox", "canvasWrap"].forEach(id => $(id).classList.toggle("hidden", id !== mode));
+      if ($("btnVisionCheck")) $("btnVisionCheck").classList.toggle("hidden", mode !== "canvasWrap");
+    }
+
+    async function handleGenerate() {
+      const q = $("qInput").value.trim();
+      if (!q) return;
+      const useVision = $("chkVision") ? $("chkVision").checked : false;
+      const cacheKey = `${cfg.model || "gemini-3.5-flash-lite"}::v${useVision ? 1 : 0}::${q.toLowerCase()}`;
+
+      if (cache.has(cacheKey)) {
+        currentProg = cache.get(cacheKey); labelOffsets = {};
+        showPanel("canvasWrap");
+        renderScene(executeCommands(currentProg));
+        $("statePill").textContent = "Verified ✓";
+        return;
+      }
+
+      showPanel("loadingBox");
+      $("loadingText").textContent = "Solving geometry & drawing exact diagram...";
+      $("statePill").textContent = "Working...";
+
+      try {
+        let prog = await callGemini(q);
+        labelOffsets = {};
+        let scene = executeCommands(prog);
+        let issues = [...renderScene(scene), ...auditQuestionVsScene(q, scene)];
+
+        // Step 3: Silent deterministic Audit + Angle retry
+        if (issues.length) {
+          $("loadingText").textContent = "Fixing missing lines / angles...";
+          const fixPrompt = `Question: ${q}\nYour previous JSON failed these strict checks:\n- ${issues.join("\n- ")}\nFix ALL issues and output complete {"checklist":{...},"commands":[...]}.\nPrevious JSON:\n${JSON.stringify(prog)}`;
+          try {
+            const fixed = await callGemini(fixPrompt);
+            const fixScene = executeCommands(fixed);
+            const fixIssues = [...renderScene(fixScene), ...auditQuestionVsScene(q, fixScene)];
+            if (fixIssues.length <= issues.length) { prog = fixed; scene = fixScene; issues = fixIssues; }
+          } catch {}
+        }
+
+        // Step 4: Optional Vision Look & Fix Self-Check
+        let visionDone = false;
+        if (useVision) {
+          $("loadingText").textContent = "👁 Visually inspecting generated diagram...";
+          try {
+            const vis = await callGeminiVisionCheck(q, prog);
+            visionDone = true;
+            if (vis && vis.ok === false && Array.isArray(vis.commands) && vis.commands.length) {
+              const vScene = executeCommands(vis);
+              const vIssues = [...renderScene(vScene), ...auditQuestionVsScene(q, vScene)];
+              if (vIssues.length <= issues.length) {
+                prog = { checklist: vis.checklist || prog.checklist, commands: vis.commands };
+                scene = vScene;
+                issues = vIssues;
+              }
+            }
+          } catch {}
+        }
+
+        currentProg = prog;
+        cache.set(cacheKey, prog);
+        showPanel("canvasWrap");
+        renderScene(executeCommands(prog));
+        $("statePill").textContent = issues.length ? "Check Diagram" : (visionDone ? "Vision Verified ✓" : "Verified ✓");
+      } catch (e) {
+        $("errorText").textContent = e.message;
+        showPanel("errorBox");
+        $("statePill").textContent = "Error";
+      }
+    }
+
+    async function handleManualVisionVerify() {
+      const q = $("qInput").value.trim();
+      if (!q || !currentProg) return;
+      showPanel("loadingBox");
+      $("loadingText").textContent = "👁 Vision inspecting diagram vs question...";
+      $("statePill").textContent = "Inspecting...";
+      try {
+        const curScene = executeCommands(currentProg);
+        let issues = [...renderScene(curScene), ...auditQuestionVsScene(q, curScene)];
+        const vis = await callGeminiVisionCheck(q, currentProg);
+        if (vis && vis.ok === false && Array.isArray(vis.commands) && vis.commands.length) {
+          const vScene = executeCommands(vis);
+          const vIssues = [...renderScene(vScene), ...auditQuestionVsScene(q, vScene)];
+          currentProg = { checklist: vis.checklist || currentProg.checklist, commands: vis.commands };
+          issues = vIssues;
+          labelOffsets = {};
+        }
+        showPanel("canvasWrap");
+        renderScene(executeCommands(currentProg));
+        $("statePill").textContent = issues.length ? "Check Diagram" : "Vision Verified ✓";
+      } catch (e) {
+        $("errorText").textContent = e.message;
+        showPanel("errorBox");
+        $("statePill").textContent = "Error";
+      }
+    }
+
+    // =========================================================================
+    // UI EVENTS & EXPORTS
+    // =========================================================================
+    $("inpKey").value = cfg.apiKey; $("inpModel").value = cfg.model;
+    $("btnToggleKey").onclick = () => $("keyPanel").classList.toggle("hidden");
+    $("btnSaveKey").onclick = () => {
+      cfg.apiKey = $("inpKey").value.trim();
+      cfg.model = $("inpModel").value.trim() || "gemini-3.5-flash-lite";
+      const ok = safeSet(KEY_STORE, JSON.stringify(cfg));
+      $("keyMsg").textContent = ok ? "✓ Saved!" : "✓ Ready for this session.";
+      setTimeout(() => { $("keyMsg").textContent = ""; $("keyPanel").classList.add("hidden"); }, 1200);
+    };
+    $("btnGenerate").onclick = handleGenerate;
+    if ($("btnVisionCheck")) $("btnVisionCheck").onclick = handleManualVisionVerify;
+    $("btnClear").onclick = () => { $("qInput").value = ""; showPanel("emptyBox"); $("statePill").textContent = "Ready"; };
+
+    function hasOutputDiagram() {
+      return !!(currentProg || (window.__lastItems && window.__lastItems.length));
+    }
+    function getSvgStr() {
+      const targetSvg = $("viewEdit").classList.contains("hidden") ? $("canvasSvg") : $("editSvg");
+      let s = new XMLSerializer().serializeToString(targetSvg);
+      if (!s.includes("xmlns=")) s = s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+      return s;
+    }
+    function dlRaster(fmt) {
+      if (!hasOutputDiagram() && !editItems.length) return;
+      const c = document.createElement("canvas"); c.width = 1800; c.height = 1140;
+      const ctx = c.getContext("2d"), img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `geometry_diagram.${fmt}`; a.click(); }, fmt === "jpg" ? "image/jpeg" : "image/png", 0.95);
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(getSvgStr());
+    }
+    $("btnDlSvg").onclick = () => { if (!hasOutputDiagram() && !editItems.length) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([getSvgStr()], { type: "image/svg+xml" })); a.download = "geometry_diagram.svg"; a.click(); };
+    $("btnDlPng").onclick = () => dlRaster("png");
+    $("btnDlJpg").onclick = () => dlRaster("jpg");
+
+    // =========================================================================
+    // DEDICATED EDIT STUDIO (MS PAINT RESIZE/DRAW + KEYBOARD + SEPARATE LAYERS)
+    // =========================================================================
+    let editItems = [];
+    let origSnapshot = [];
+    let hist = [];
+    let histIdx = -1;
+    let editTool = "select";
+    let editSeq = 1000;
+    let editDrag = null;
+    let tempPts = [];
+    let hoveredId = null;
+    let selectedId = null;
+
+    const nextEditId = () => `ed_${editSeq++}`;
+    const cloneItems = arr => JSON.parse(JSON.stringify(arr || []));
+
+    function pushHist() {
+      hist = hist.slice(0, histIdx + 1);
+      hist.push(cloneItems(editItems));
+      if (hist.length > 60) hist.shift();
+      histIdx = hist.length - 1;
+    }
+
+    function svgPt(svg, e) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX; pt.y = e.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function snapLinePt(x1, y1, x2, y2, shift) {
+      if (!shift) return { x: x2, y: y2 };
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return { x: x2, y: y2 };
+      const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      return { x: x1 + Math.cos(ang) * len, y: y1 + Math.sin(ang) * len };
+    }
+
+    function renderItemsToSvg(svg, items, interactive = false, preview = null) {
+      svg.innerHTML = "";
+      const NS = "http://www.w3.org/2000/svg";
+      const el = (t, a = {}, p = null) => {
+        const n = document.createElementNS(NS, t);
+        for (const [k, v] of Object.entries(a)) if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+        if (p) p.appendChild(n);
+        return n;
+      };
+      el("rect", { x: 0, y: 0, width: 600, height: 380, fill: "#fff" }, svg);
+      const g = el("g", {}, svg);
+
+      const drawOrder = ["circle", "line", "right_angle", "arc", "dot", "text"];
+      const ordered = [...items].sort((a, b) => drawOrder.indexOf(a.type) - drawOrder.indexOf(b.type));
+
+      ordered.forEach(it => {
+        const isHov = interactive && hoveredId === it.id && editTool === "delete";
+        const isSel = interactive && selectedId === it.id;
+        const hiStroke = isHov ? "#ef4444" : (isSel ? "#2563eb" : "#000");
+        const baseCls = interactive ? "edit-item" : "";
+        const bind = node => {
+          if (!interactive) return;
+          node.setAttribute("data-id", it.id);
+          node.addEventListener("pointerenter", () => { hoveredId = it.id; highlightItemInList(it.id, true); });
+          node.addEventListener("pointerleave", () => { if (hoveredId === it.id) { hoveredId = null; highlightItemInList(it.id, false); } });
+        };
+
+        if (it.type === "circle") {
+          const grp = el("g", { class: baseCls }, g);
+          if (interactive) el("circle", { cx: it.cx.toFixed(1), cy: it.cy.toFixed(1), r: it.r.toFixed(1), fill: "none", stroke: "transparent", "stroke-width": 14 }, grp);
+          el("circle", { cx: it.cx.toFixed(1), cy: it.cy.toFixed(1), r: it.r.toFixed(1), fill: "none", stroke: hiStroke, "stroke-width": (isHov || isSel) ? 2.4 : (it.dashed ? 1.2 : 1.65), "stroke-dasharray": it.dashed ? "5,4" : undefined }, grp);
+          bind(grp);
+        } else if (it.type === "line") {
+          const grp = el("g", { class: baseCls }, g);
+          if (interactive) el("line", { x1: it.x1.toFixed(1), y1: it.y1.toFixed(1), x2: it.x2.toFixed(1), y2: it.y2.toFixed(1), stroke: "transparent", "stroke-width": 14, "stroke-linecap": "round" }, grp);
+          el("line", { x1: it.x1.toFixed(1), y1: it.y1.toFixed(1), x2: it.x2.toFixed(1), y2: it.y2.toFixed(1), stroke: hiStroke, "stroke-width": (isHov || isSel) ? 2.5 : (it.dashed ? 1.2 : 1.65), "stroke-dasharray": it.dashed ? "5,4" : undefined, "stroke-linecap": "round" }, grp);
+          if (it.parallel) {
+            const u = vUnit(it.x2 - it.x1, it.y2 - it.y1), n = { x: -u.y, y: u.x };
+            const c = { x: it.x1 + (it.x2 - it.x1) * 0.62, y: it.y1 + (it.y2 - it.y1) * 0.62 }, s = 6;
+            el("polyline", { points: `${c.x-u.x*s+n.x*s*0.65},${c.y-u.y*s+n.y*s*0.65} ${c.x},${c.y} ${c.x-u.x*s-n.x*s*0.65},${c.y-u.y*s-n.y*s*0.65}`, fill: "none", stroke: hiStroke, "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round" }, grp);
+          }
+          if (it.tick) {
+            const u = vUnit(it.x2 - it.x1, it.y2 - it.y1), n = { x: -u.y, y: u.x }, m = { x: (it.x1 + it.x2)/2, y: (it.y1 + it.y2)/2 };
+            el("line", { x1: m.x-n.x*5, y1: m.y-n.y*5, x2: m.x+n.x*5, y2: m.y+n.y*5, stroke: hiStroke, "stroke-width": 1.3, "stroke-linecap": "round" }, grp);
+          }
+          bind(grp);
+        } else if (it.type === "right_angle") {
+          const grp = el("g", { class: baseCls }, g);
+          const ptsStr = it.pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+          if (interactive) el("polyline", { points: ptsStr, fill: "none", stroke: "transparent", "stroke-width": 14 }, grp);
+          el("polyline", { points: ptsStr, fill: "none", stroke: hiStroke, "stroke-width": (isHov || isSel) ? 2.1 : 1.1, "stroke-linejoin": "round" }, grp);
+          bind(grp);
+        } else if (it.type === "arc") {
+          const grp = el("g", { class: baseCls }, g);
+          if (interactive) el("path", { d: it.d, fill: "none", stroke: "transparent", "stroke-width": 14 }, grp);
+          el("path", { d: it.d, fill: "none", stroke: hiStroke, "stroke-width": (isHov || isSel) ? 2.1 : 1.1, "stroke-linecap": "round" }, grp);
+          bind(grp);
+        } else if (it.type === "dot") {
+          const grp = el("g", { class: baseCls }, g);
+          if (interactive) el("circle", { cx: it.x.toFixed(1), cy: it.y.toFixed(1), r: 10, fill: "transparent" }, grp);
+          el("circle", { cx: it.x.toFixed(1), cy: it.y.toFixed(1), r: (it.r || 2.6).toFixed(1), fill: isHov ? "#ef4444" : (isSel ? "#2563eb" : "#000"), stroke: "#fff", "stroke-width": isSel ? 1.6 : 0.9, class: interactive ? "edit-dot" : "" }, grp);
+          bind(grp);
+        } else if (it.type === "text") {
+          const t = el("text", {
+            x: it.x.toFixed(1), y: it.y.toFixed(1),
+            "font-family": "Arial, Helvetica, sans-serif",
+            "font-style": "normal",
+            "font-size": it.fontSize || 13,
+            "font-weight": it.fontWeight || "600",
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            fill: isHov ? "#ef4444" : (isSel ? "#2563eb" : "#000"),
+            class: `bw-halo ${baseCls}`
+          }, g);
+          t.textContent = it.text;
+          bind(t);
+        }
+      });
+
+      // MS Paint Selection Box & Resize Handles (only in interactive Edit Canvas!)
+      if (interactive && selectedId && editTool === "select") {
+        const sel = items.find(x => x.id === selectedId);
+        if (sel) {
+          const handleProps = (cx, cy, hType) => ({
+            cx: cx.toFixed(1), cy: cy.toFixed(1), r: 5.5,
+            fill: "#fff", stroke: "#2563eb", "stroke-width": 2,
+            class: hType === "circle_r" ? "resize-handle" : "line-handle",
+            "data-handle": hType, "data-owner": sel.id
+          });
+          if (sel.type === "line") {
+            el("circle", handleProps(sel.x1, sel.y1, "line_p1"), g);
+            el("circle", handleProps(sel.x2, sel.y2, "line_p2"), g);
+          } else if (sel.type === "circle") {
+            el("rect", {
+              x: (sel.cx - sel.r - 2).toFixed(1), y: (sel.cy - sel.r - 2).toFixed(1),
+              width: (sel.r * 2 + 4).toFixed(1), height: (sel.r * 2 + 4).toFixed(1),
+              fill: "none", stroke: "#2563eb", "stroke-width": 1, "stroke-dasharray": "4,3", "pointer-events": "none"
+            }, g);
+            el("circle", handleProps(sel.cx + sel.r, sel.cy, "circle_r"), g);
+          } else if (sel.type === "text") {
+            const w = Math.max(18, String(sel.text).length * (sel.fontSize || 13) * 0.68 + 8);
+            const h = (sel.fontSize || 13) + 8;
+            el("rect", {
+              x: (sel.x - w/2).toFixed(1), y: (sel.y - h/2).toFixed(1),
+              width: w.toFixed(1), height: h.toFixed(1),
+              fill: "none", stroke: "#2563eb", "stroke-width": 1.2, "stroke-dasharray": "3,2", rx: 3, "pointer-events": "none"
+            }, g);
+          } else if (sel.type === "dot") {
+            el("circle", { cx: sel.x.toFixed(1), cy: sel.y.toFixed(1), r: 7.5, fill: "none", stroke: "#2563eb", "stroke-width": 1.3, "stroke-dasharray": "3,2", "pointer-events": "none" }, g);
+          }
+        }
+      }
+
+      // Live MS Paint-style drawing preview
+      if (preview) {
+        const prevProps = { fill: "none", stroke: "#2563eb", "stroke-width": 1.6, "stroke-dasharray": "5,3" };
+        if (preview.type === "line") {
+          el("line", { x1: preview.x1, y1: preview.y1, x2: preview.x2, y2: preview.y2, ...prevProps }, g);
+        } else if (preview.type === "circle") {
+          el("circle", { cx: preview.cx, cy: preview.cy, r: preview.r, ...prevProps }, g);
+        } else if (preview.type === "rect") {
+          const x = Math.min(preview.x1, preview.x2), y = Math.min(preview.y1, preview.y2);
+          const w = Math.abs(preview.x2 - preview.x1), h = Math.abs(preview.y2 - preview.y1);
+          el("rect", { x, y, width: w, height: h, ...prevProps }, g);
+        } else if (preview.type === "tri") {
+          const xMin = Math.min(preview.x1, preview.x2), xMax = Math.max(preview.x1, preview.x2);
+          const yTop = Math.min(preview.y1, preview.y2), yBot = Math.max(preview.y1, preview.y2);
+          const xm = (xMin + xMax) / 2;
+          el("polygon", { points: `${xm},${yTop} ${xMin},${yBot} ${xMax},${yBot}`, ...prevProps }, g);
+        }
+      }
+      if (interactive && tempPts.length) {
+        tempPts.forEach(p => el("circle", { cx: p.x, cy: p.y, r: 4, fill: "#2563eb", stroke: "#fff", "stroke-width": 1 }, g));
+      }
+    }
+
+    function highlightItemInList(id, on) {
+      const row = document.querySelector(`[data-list-id="${id}"]`);
+      if (row) row.classList.toggle("is-hovered", on && editTool === "delete");
+    }
+
+    function deleteEditItem(id) {
+      editItems = editItems.filter(it => it.id !== id);
+      if (selectedId === id) selectedId = null;
+      if (hoveredId === id) hoveredId = null;
+      pushHist();
+      refreshEditUI();
+    }
+
+    function renameEditItem(id) {
+      const it = editItems.find(x => x.id === id);
+      if (!it || it.type !== "text") return;
+      const val = prompt("Edit letter / angle / label:", it.text);
+      if (val === null) return;
+      const clean = val.trim();
+      if (!clean) { deleteEditItem(id); return; }
+      it.text = clean;
+      it.name = `Text "${clean}"`;
+      pushHist();
+      refreshEditUI();
+    }
+
+    function refreshEditUI() {
+      renderItemsToSvg($("editSvg"), editItems, true);
+      $("elCount").textContent = editItems.length;
+      const list = $("elementsList");
+      list.innerHTML = "";
+      if (!editItems.length) {
+        list.innerHTML = `<div class="text-center py-8" style="color:#64748b;">Canvas khaali hai.<br>Left sidebar se shape draw ya insert karo.</div>`;
+        return;
+      }
+      editItems.forEach(it => {
+        const row = document.createElement("div");
+        row.setAttribute("data-list-id", it.id);
+        row.className = "el-row" + (selectedId === it.id ? " is-selected" : "");
+        const icon = { line: "╱", dashed: "┄", circle: "○", arc: "∠", right_angle: "∟", dot: "●", text: "T" }[it.type] || "•";
+        const left = document.createElement("span");
+        left.className = "truncate flex items-center gap-1.5";
+        left.textContent = `${icon} ${it.name || it.type}`;
+        const right = document.createElement("div");
+        right.className = "flex items-center gap-1 shrink-0";
+        if (it.type === "text") {
+          const bEdit = document.createElement("button");
+          bEdit.textContent = "✎";
+          bEdit.title = "Edit text";
+          bEdit.style.cssText = "padding:1px 4px;border-radius:4px;font-size:10px;background:transparent;color:#93c5fd;border:none;cursor:pointer;";
+          bEdit.onclick = e => { e.stopPropagation(); renameEditItem(it.id); };
+          right.appendChild(bEdit);
+        }
+        const bDel = document.createElement("button");
+        bDel.textContent = "×";
+        bDel.title = "Delete (Del)";
+        bDel.style.cssText = "padding:1px 5px;border-radius:4px;font-size:12px;font-weight:700;background:transparent;color:#f87171;border:none;cursor:pointer;line-height:1;";
+        bDel.onclick = e => { e.stopPropagation(); deleteEditItem(it.id); };
+        right.appendChild(bDel);
+        row.appendChild(left);
+        row.appendChild(right);
+        row.onclick = () => {
+          selectedId = it.id;
+          if (editTool !== "select") setEditTool("select");
+          else refreshEditUI();
+        };
+        row.onmouseenter = () => { hoveredId = it.id; renderItemsToSvg($("editSvg"), editItems, true); };
+        row.onmouseleave = () => { if (hoveredId === it.id) { hoveredId = null; renderItemsToSvg($("editSvg"), editItems, true); } };
+        list.appendChild(row);
+      });
+    }
+
+    const toolHints = {
+      select: "Select (V): Click to select • Drag blue dots to resize line/circle • Del to delete • Arrows to nudge.",
+      delete: "Delete (E): Kisi bhi line, angle, circle ya letter pe 1-click karke mitao.",
+      line: "Line (L): Click & drag to draw (Shift dabake straight/45° line).",
+      dashed: "Dashed (D): Click & drag to draw dashed line (Shift snap).",
+      circle: "Circle (C): Center pe click karke radius apne hisaab se drag karo.",
+      rect: "Rectangle (R): Corner se drag karo — 4 separate editable lines banengi!",
+      tri: "Triangle (G): Drag karke triangle banao — 3 separate editable lines banengi!",
+      dot: "Point (P): Kahin bhi click karke point lagao.",
+      arc: "Angle Arc: 3 points click karo (side1 → vertex → side2).",
+      right_angle: "90° Box: 3 points click karo (side1 → vertex → side2).",
+      text: "Text (T): Kahin bhi click karke letter, angle (e.g. 60°), ya length likho."
+    };
+
+    function setEditTool(t) {
+      editTool = t;
+      tempPts = [];
+      if (t !== "select") selectedId = null;
+      document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+      const svg = $("editSvg");
+      svg.classList.remove("mode-select", "mode-move", "mode-delete", "mode-draw");
+      svg.classList.add(t === "select" ? "mode-select" : (t === "delete" ? "mode-delete" : "mode-draw"));
+      $("editHint").textContent = toolHints[t] || "";
+      refreshEditUI();
+    }
+
+    document.querySelectorAll(".tool-btn").forEach(b => { b.onclick = () => setEditTool(b.dataset.tool); });
+
+    // Edit SVG pointer interactions
+    const editSvg = $("editSvg");
+    editSvg.addEventListener("pointerdown", e => {
+      const p = svgPt(editSvg, e);
+      const handleEl = e.target.closest("[data-handle]");
+      if (handleEl && editTool === "select") {
+        const hType = handleEl.getAttribute("data-handle");
+        const ownerId = handleEl.getAttribute("data-owner");
+        const item = editItems.find(x => x.id === ownerId);
+        if (item) {
+          editDrag = { handle: hType, item, orig: cloneItems([item])[0] };
+          editSvg.setPointerCapture(e.pointerId);
+          return;
+        }
+      }
+
+      const hit = e.target.closest("[data-id]");
+      const hitId = hit ? hit.getAttribute("data-id") : null;
+
+      if (editTool === "delete") {
+        if (hitId) deleteEditItem(hitId);
+        return;
+      }
+      if (editTool === "select") {
+        selectedId = hitId || null;
+        if (!hitId) { refreshEditUI(); return; }
+        const item = editItems.find(x => x.id === hitId);
+        if (!item) return;
+        refreshEditUI();
+        editDrag = { item, sx: p.x, sy: p.y, orig: cloneItems([item])[0], moved: false };
+        editSvg.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (editTool === "line" || editTool === "dashed" || editTool === "rect" || editTool === "tri") {
+        editDrag = { draw: editTool, x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+        editSvg.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (editTool === "circle") {
+        editDrag = { draw: "circle", cx: p.x, cy: p.y, r: 1 };
+        editSvg.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (editTool === "dot") {
+        const id = nextEditId();
+        editItems.push({ id, type: "dot", x: p.x, y: p.y, r: 2.6, name: "Point" });
+        selectedId = id;
+        pushHist(); refreshEditUI();
+        return;
+      }
+      if (editTool === "text") {
+        const val = prompt("Enter letter, angle (e.g. 60°), or length (e.g. 10 cm):");
+        if (val && val.trim()) {
+          const fs = parseFloat($("selFontSize").value) || 13;
+          const id = nextEditId();
+          editItems.push({ id, type: "text", x: p.x, y: p.y, text: val.trim(), fontSize: fs, fontWeight: val.trim() === "?" ? "700" : "600", name: `Text "${val.trim()}"` });
+          selectedId = id;
+          pushHist(); refreshEditUI();
+        }
+        return;
+      }
+      if (editTool === "arc" || editTool === "right_angle") {
+        tempPts.push(p);
+        if (tempPts.length < 3) {
+          renderItemsToSvg(editSvg, editItems, true);
+          return;
+        }
+        const [p1, v, p2] = tempPts;
+        tempPts = [];
+        if (editTool === "arc") {
+          let a1 = Math.atan2(p1.y - v.y, p1.x - v.x), a2 = Math.atan2(p2.y - v.y, p2.x - v.x), df = normRad(a2 - a1);
+          if (df > Math.PI) { [a1, a2] = [a2, a1]; df = normRad(a2 - a1); }
+          const r = 24;
+          const d = `M ${v.x + r * Math.cos(a1)} ${v.y + r * Math.sin(a1)} A ${r} ${r} 0 0 1 ${v.x + r * Math.cos(a2)} ${v.y + r * Math.sin(a2)}`;
+          editItems.push({ id: nextEditId(), type: "arc", d, cx: v.x, cy: v.y, r, a1, a2, name: "Angle Arc" });
+        } else {
+          const u1 = vUnit(p1.x - v.x, p1.y - v.y), u2 = vUnit(p2.x - v.x, p2.y - v.y), s = 9.5;
+          const a = { x: v.x + u1.x * s, y: v.y + u1.y * s };
+          const b = { x: a.x + u2.x * s, y: a.y + u2.y * s };
+          const c = { x: v.x + u2.x * s, y: v.y + u2.y * s };
+          editItems.push({ id: nextEditId(), type: "right_angle", pts: [a, b, c], name: "90° Box" });
+        }
+        pushHist(); refreshEditUI();
+      }
+    });
+
+    editSvg.addEventListener("pointermove", e => {
+      if (!editDrag) return;
+      const p = svgPt(editSvg, e);
+
+      // MS Paint endpoint / radius resizing
+      if (editDrag.handle) {
+        const it = editDrag.item;
+        if (editDrag.handle === "line_p1") {
+          const sp = snapLinePt(it.x2, it.y2, p.x, p.y, e.shiftKey);
+          it.x1 = sp.x; it.y1 = sp.y;
+        } else if (editDrag.handle === "line_p2") {
+          const sp = snapLinePt(it.x1, it.y1, p.x, p.y, e.shiftKey);
+          it.x2 = sp.x; it.y2 = sp.y;
+        } else if (editDrag.handle === "circle_r") {
+          it.r = Math.max(8, Math.hypot(p.x - it.cx, p.y - it.cy));
+        }
+        renderItemsToSvg(editSvg, editItems, true);
+        return;
+      }
+
+      if (editDrag.item) {
+        const dx = p.x - editDrag.sx, dy = p.y - editDrag.sy, it = editDrag.item, o = editDrag.orig;
+        if (Math.hypot(dx, dy) > 1.5) editDrag.moved = true;
+        if (it.type === "text" || it.type === "dot") { it.x = o.x + dx; it.y = o.y + dy; }
+        else if (it.type === "circle") { it.cx = o.cx + dx; it.cy = o.cy + dy; }
+        else if (it.type === "line") { it.x1 = o.x1 + dx; it.y1 = o.y1 + dy; it.x2 = o.x2 + dx; it.y2 = o.y2 + dy; }
+        else if (it.type === "right_angle") { it.pts = o.pts.map(pt => ({ x: pt.x + dx, y: pt.y + dy })); }
+        else if (it.type === "arc") {
+          it.cx = o.cx + dx; it.cy = o.cy + dy;
+          it.d = `M ${it.cx + it.r * Math.cos(it.a1)} ${it.cy + it.r * Math.sin(it.a1)} A ${it.r} ${it.r} 0 0 1 ${it.cx + it.r * Math.cos(it.a2)} ${it.cy + it.r * Math.sin(it.a2)}`;
+        }
+        renderItemsToSvg(editSvg, editItems, true);
+      } else if (editDrag.draw === "line" || editDrag.draw === "dashed") {
+        const sp = snapLinePt(editDrag.x1, editDrag.y1, p.x, p.y, e.shiftKey);
+        editDrag.x2 = sp.x; editDrag.y2 = sp.y;
+        renderItemsToSvg(editSvg, editItems, true, { type: "line", x1: editDrag.x1, y1: editDrag.y1, x2: sp.x, y2: sp.y, dashed: editDrag.draw === "dashed" });
+      } else if (editDrag.draw === "rect") {
+        let x2 = p.x, y2 = p.y;
+        if (e.shiftKey) {
+          const s = Math.max(Math.abs(x2 - editDrag.x1), Math.abs(y2 - editDrag.y1));
+          x2 = editDrag.x1 + Math.sign(x2 - editDrag.x1 || 1) * s;
+          y2 = editDrag.y1 + Math.sign(y2 - editDrag.y1 || 1) * s;
+        }
+        editDrag.x2 = x2; editDrag.y2 = y2;
+        renderItemsToSvg(editSvg, editItems, true, { type: "rect", x1: editDrag.x1, y1: editDrag.y1, x2, y2 });
+      } else if (editDrag.draw === "tri") {
+        editDrag.x2 = p.x; editDrag.y2 = p.y;
+        renderItemsToSvg(editSvg, editItems, true, { type: "tri", x1: editDrag.x1, y1: editDrag.y1, x2: p.x, y2: p.y });
+      } else if (editDrag.draw === "circle") {
+        editDrag.r = Math.max(4, Math.hypot(p.x - editDrag.cx, p.y - editDrag.cy));
+        renderItemsToSvg(editSvg, editItems, true, { type: "circle", cx: editDrag.cx, cy: editDrag.cy, r: editDrag.r });
+      }
+    });
+
+    editSvg.addEventListener("pointerup", () => {
+      if (!editDrag) return;
+      if (editDrag.handle) {
+        pushHist(); refreshEditUI();
+      } else if (editDrag.item) {
+        if (editDrag.moved) pushHist();
+      } else if (editDrag.draw === "line" || editDrag.draw === "dashed") {
+        if (Math.hypot(editDrag.x2 - editDrag.x1, editDrag.y2 - editDrag.y1) > 6) {
+          const isDash = editDrag.draw === "dashed";
+          const id = nextEditId();
+          editItems.push({ id, type: "line", x1: editDrag.x1, y1: editDrag.y1, x2: editDrag.x2, y2: editDrag.y2, dashed: isDash, parallel: $("chkParallel").checked, tick: $("chkTick").checked, name: isDash ? "Dashed Line" : "Line" });
+          selectedId = id;
+          pushHist(); refreshEditUI();
+        } else renderItemsToSvg(editSvg, editItems, true);
+      } else if (editDrag.draw === "circle") {
+        if (editDrag.r > 8) {
+          const id = nextEditId();
+          editItems.push({ id, type: "circle", cx: editDrag.cx, cy: editDrag.cy, r: editDrag.r, dashed: false, name: "Circle" });
+          selectedId = id;
+          pushHist(); refreshEditUI();
+        } else renderItemsToSvg(editSvg, editItems, true);
+      } else if (editDrag.draw === "rect") {
+        const x1 = Math.min(editDrag.x1, editDrag.x2), x2 = Math.max(editDrag.x1, editDrag.x2);
+        const y1 = Math.min(editDrag.y1, editDrag.y2), y2 = Math.max(editDrag.y1, editDrag.y2);
+        if (x2 - x1 > 10 && y2 - y1 > 10) {
+          const A = { x: x1, y: y1 }, B = { x: x2, y: y1 }, C = { x: x2, y: y2 }, D = { x: x1, y: y2 };
+          addLineObj(A, B, { parallel: $("chkParallel").checked, tick: $("chkTick").checked }, "Rect Top");
+          addLineObj(B, C, { tick: $("chkTick").checked }, "Rect Right");
+          addLineObj(C, D, { parallel: $("chkParallel").checked, tick: $("chkTick").checked }, "Rect Bottom");
+          addLineObj(D, A, { tick: $("chkTick").checked }, "Rect Left");
+          addDotObj(A, "Point"); addDotObj(B, "Point"); addDotObj(C, "Point"); addDotObj(D, "Point");
+          pushHist(); refreshEditUI();
+        } else renderItemsToSvg(editSvg, editItems, true);
+      } else if (editDrag.draw === "tri") {
+        const xMin = Math.min(editDrag.x1, editDrag.x2), xMax = Math.max(editDrag.x1, editDrag.x2);
+        const yTop = Math.min(editDrag.y1, editDrag.y2), yBot = Math.max(editDrag.y1, editDrag.y2);
+        if (xMax - xMin > 12 && yBot - yTop > 12) {
+          const A = { x: (xMin + xMax) / 2, y: yTop }, B = { x: xMin, y: yBot }, C = { x: xMax, y: yBot };
+          addLineObj(A, B, { tick: $("chkTick").checked }, "Tri Side 1");
+          addLineObj(B, C, {}, "Tri Base");
+          addLineObj(C, A, { tick: $("chkTick").checked }, "Tri Side 2");
+          addDotObj(A, "Point"); addDotObj(B, "Point"); addDotObj(C, "Point");
+          pushHist(); refreshEditUI();
+        } else renderItemsToSvg(editSvg, editItems, true);
+      }
+      editDrag = null;
+    });
+
+    editSvg.addEventListener("dblclick", e => {
+      const hit = e.target.closest("[data-id]");
+      if (hit) renameEditItem(hit.getAttribute("data-id"));
+    });
+
+    // Global Keyboard Access for Edit Studio
+    document.addEventListener("keydown", e => {
+      if ($("viewEdit").classList.contains("hidden")) return;
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) $("btnRedo").click(); else $("btnUndo").click();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && key === "y") {
+        e.preventDefault(); $("btnRedo").click(); return;
+      }
+      if (e.key === "Delete" || e.key === "Backspace") {
+        if (selectedId) { e.preventDefault(); deleteEditItem(selectedId); }
+        return;
+      }
+      if (e.key === "Escape") {
+        selectedId = null; tempPts = []; editDrag = null; refreshEditUI(); return;
+      }
+      if (selectedId && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        const it = editItems.find(x => x.id === selectedId);
+        if (it) {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 2;
+          const dx = e.key === "ArrowRight" ? step : (e.key === "ArrowLeft" ? -step : 0);
+          const dy = e.key === "ArrowDown" ? step : (e.key === "ArrowUp" ? -step : 0);
+          if (it.type === "text" || it.type === "dot") { it.x += dx; it.y += dy; }
+          else if (it.type === "circle") { it.cx += dx; it.cy += dy; }
+          else if (it.type === "line") { it.x1 += dx; it.y1 += dy; it.x2 += dx; it.y2 += dy; }
+          else if (it.type === "right_angle") { it.pts = it.pts.map(pt => ({ x: pt.x + dx, y: pt.y + dy })); }
+          else if (it.type === "arc") {
+            it.cx += dx; it.cy += dy;
+            it.d = `M ${it.cx + it.r * Math.cos(it.a1)} ${it.cy + it.r * Math.sin(it.a1)} A ${it.r} ${it.r} 0 0 1 ${it.cx + it.r * Math.cos(it.a2)} ${it.cy + it.r * Math.sin(it.a2)}`;
+          }
+          renderItemsToSvg(editSvg, editItems, true);
+        }
+        return;
+      }
+      const shortMap = { v: "select", e: "delete", x: "delete", l: "line", d: "dashed", c: "circle", r: "rect", g: "tri", p: "dot", t: "text" };
+      if (!e.ctrlKey && !e.metaKey && shortMap[key]) setEditTool(shortMap[key]);
+    });
+
+    // Shape Presets Library (EVERY type as separate editable elements!)
+    function addLineObj(a, b, opts = {}, nm = "Line") {
+      editItems.push({ id: nextEditId(), type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, dashed: !!opts.dashed, parallel: !!opts.parallel, tick: !!opts.tick, name: nm });
+    }
+    function addDotObj(p, nm = "Point") {
+      editItems.push({ id: nextEditId(), type: "dot", x: p.x, y: p.y, r: 2.6, name: nm });
+    }
+    function addTextObj(x, y, text, fs = 14, fw = "600") {
+      editItems.push({ id: nextEditId(), type: "text", x, y, text, fontSize: fs, fontWeight: fw, name: `Letter "${text}"` });
+    }
+    function addRightBox(p1, v, p2, nm = "90° Box") {
+      const u1 = vUnit(p1.x - v.x, p1.y - v.y), u2 = vUnit(p2.x - v.x, p2.y - v.y), s = 10;
+      const a = { x: v.x + u1.x * s, y: v.y + u1.y * s }, b = { x: a.x + u2.x * s, y: a.y + u2.y * s }, c = { x: v.x + u2.x * s, y: v.y + u2.y * s };
+      editItems.push({ id: nextEditId(), type: "right_angle", pts: [a, b, c], name: nm });
+    }
+    function addPolyPreset(pts, labels, opts = {}) {
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const lOpts = (opts.edgeOpts && opts.edgeOpts[i]) || {};
+        addLineObj(a, b, lOpts, `Line ${labels[i]}${labels[(i+1)%pts.length]}`);
+      }
+      const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+      const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+      pts.forEach((p, i) => {
+        addDotObj(p, `Point ${labels[i]}`);
+        const u = vUnit(p.x - cx, p.y - cy);
+        addTextObj(p.x + u.x * 16, p.y + u.y * 16, labels[i]);
+      });
+    }
+
+    function insertShapePreset(type) {
+      const cx = 300, cy = 190;
+      switch (type) {
+        case "tri_eq": {
+          const s = 160, h = s * Math.sqrt(3) / 2;
+          addPolyPreset([{ x: cx, y: cy - h * 0.55 }, { x: cx - s/2, y: cy + h * 0.45 }, { x: cx + s/2, y: cy + h * 0.45 }], ["A", "B", "C"], { edgeOpts: [{ tick: true }, { tick: true }, { tick: true }] });
+          break;
+        }
+        case "tri_iso":
+          addPolyPreset([{ x: cx, y: 85 }, { x: cx - 72, y: 275 }, { x: cx + 72, y: 275 }], ["A", "B", "C"], { edgeOpts: [{ tick: true }, {}, { tick: true }] });
+          break;
+        case "tri_right": {
+          const A = { x: cx - 95, y: 95 }, B = { x: cx - 95, y: 275 }, C = { x: cx + 105, y: 275 };
+          addPolyPreset([A, B, C], ["A", "B", "C"]);
+          addRightBox(A, B, C, "90° Box (B)");
+          break;
+        }
+        case "tri_acute":
+          addPolyPreset([{ x: cx - 25, y: 90 }, { x: cx - 105, y: 270 }, { x: cx + 105, y: 270 }], ["A", "B", "C"]);
+          break;
+        case "tri_obtuse":
+          addPolyPreset([{ x: cx - 125, y: 115 }, { x: cx - 50, y: 270 }, { x: cx + 125, y: 270 }], ["A", "B", "C"]);
+          break;
+        case "cir_basic":
+          editItems.push({ id: nextEditId(), type: "circle", cx, cy, r: 95, name: "Circle (O)" });
+          addDotObj({ x: cx, y: cy }, "Point O");
+          addTextObj(cx + 12, cy - 10, "O");
+          break;
+        case "cir_diam": {
+          const r = 95, A = { x: cx - r, y: cy }, B = { x: cx + r, y: cy };
+          editItems.push({ id: nextEditId(), type: "circle", cx, cy, r, name: "Circle (O)" });
+          addLineObj(A, B, {}, "Diameter AB");
+          addDotObj({ x: cx, y: cy }, "Point O"); addDotObj(A, "Point A"); addDotObj(B, "Point B");
+          addTextObj(cx, cy - 14, "O"); addTextObj(A.x - 16, A.y, "A"); addTextObj(B.x + 16, B.y, "B");
+          break;
+        }
+        case "cir_chord": {
+          const r = 95, A = { x: cx - 72, y: cy + 62 }, B = { x: cx + 72, y: cy + 62 };
+          editItems.push({ id: nextEditId(), type: "circle", cx, cy, r, name: "Circle (O)" });
+          addLineObj(A, B, {}, "Chord AB");
+          addDotObj({ x: cx, y: cy }, "Point O"); addDotObj(A, "Point A"); addDotObj(B, "Point B");
+          addTextObj(cx, cy - 12, "O"); addTextObj(A.x - 15, A.y + 10, "A"); addTextObj(B.x + 15, B.y + 10, "B");
+          break;
+        }
+        case "cir_tan": {
+          const r = 82, c0 = { x: cx - 35, y: cy }, T = { x: c0.x + r, y: cy };
+          editItems.push({ id: nextEditId(), type: "circle", cx: c0.x, cy: c0.y, r, name: "Circle (O)" });
+          addLineObj({ x: T.x, y: 65 }, { x: T.x, y: 315 }, {}, "Tangent PQ");
+          addLineObj(c0, T, { dashed: true }, "Radius OT");
+          addRightBox(c0, T, { x: T.x, y: 65 }, "90° Box (T)");
+          addDotObj(c0, "Point O"); addDotObj(T, "Point T");
+          addTextObj(c0.x - 14, c0.y, "O"); addTextObj(T.x + 14, T.y, "T");
+          addTextObj(T.x + 14, 72, "P"); addTextObj(T.x + 14, 308, "Q");
+          break;
+        }
+        case "cir_conc":
+          editItems.push({ id: nextEditId(), type: "circle", cx, cy, r: 105, name: "Outer Circle" });
+          editItems.push({ id: nextEditId(), type: "circle", cx, cy, r: 62, name: "Inner Circle" });
+          addDotObj({ x: cx, y: cy }, "Point O");
+          addTextObj(cx + 12, cy - 10, "O");
+          break;
+        case "quad_rect": {
+          const A = { x: cx - 105, y: cy - 62 }, B = { x: cx + 105, y: cy - 62 }, C = { x: cx + 105, y: cy + 62 }, D = { x: cx - 105, y: cy + 62 };
+          addPolyPreset([A, B, C, D], ["A", "B", "C", "D"]);
+          addRightBox(A, D, C, "90° Box (D)"); addRightBox(D, C, B, "90° Box (C)");
+          break;
+        }
+        case "quad_sq": {
+          const s = 76;
+          const A = { x: cx - s, y: cy - s }, B = { x: cx + s, y: cy - s }, C = { x: cx + s, y: cy + s }, D = { x: cx - s, y: cy + s };
+          addPolyPreset([A, B, C, D], ["A", "B", "C", "D"], { edgeOpts: [{ tick: true }, { tick: true }, { tick: true }, { tick: true }] });
+          addRightBox(A, D, C, "90° Box (D)");
+          break;
+        }
+        case "quad_para":
+          addPolyPreset([{ x: cx - 75, y: cy - 62 }, { x: cx + 115, y: cy - 62 }, { x: cx + 75, y: cy + 62 }, { x: cx - 115, y: cy + 62 }], ["A", "B", "C", "D"], { edgeOpts: [{ parallel: true }, {}, { parallel: true }, {}] });
+          break;
+        case "quad_rhom": {
+          const A = { x: cx, y: cy - 82 }, B = { x: cx + 110, y: cy }, C = { x: cx, y: cy + 82 }, D = { x: cx - 110, y: cy };
+          addPolyPreset([A, B, C, D], ["A", "B", "C", "D"], { edgeOpts: [{ tick: true }, { tick: true }, { tick: true }, { tick: true }] });
+          addLineObj(A, C, { dashed: true }, "Diagonal AC"); addLineObj(B, D, { dashed: true }, "Diagonal BD");
+          break;
+        }
+        case "quad_trap":
+          addPolyPreset([{ x: cx - 68, y: cy - 65 }, { x: cx + 68, y: cy - 65 }, { x: cx + 120, y: cy + 65 }, { x: cx - 120, y: cy + 65 }], ["A", "B", "C", "D"], { edgeOpts: [{ parallel: true }, {}, { parallel: true }, {}] });
+          break;
+        case "quad_cyclic": {
+          const r = 98;
+          editItems.push({ id: nextEditId(), type: "circle", cx, cy, r, name: "Circle (O)" });
+          const angs = [-135, -35, 30, 145];
+          const pts = angs.map(a => ({ x: cx + r * Math.cos(a * RAD), y: cy + r * Math.sin(a * RAD) }));
+          addPolyPreset(pts, ["A", "B", "C", "D"]);
+          break;
+        }
+        case "poly_pent": {
+          const r = 98, pts = [];
+          for (let i = 0; i < 5; i++) { const a = (-90 + i * 72) * RAD; pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }); }
+          addPolyPreset(pts, ["A", "B", "C", "D", "E"]);
+          break;
+        }
+        case "poly_hex": {
+          const r = 98, pts = [];
+          for (let i = 0; i < 6; i++) { const a = (-120 + i * 60) * RAD; pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }); }
+          addPolyPreset(pts, ["A", "B", "C", "D", "E", "F"]);
+          break;
+        }
+      }
+      pushHist();
+      refreshEditUI();
+    }
+
+    document.querySelectorAll(".shape-btn").forEach(b => { b.onclick = () => insertShapePreset(b.dataset.shape); });
+
+    // Edit Tab Navigation & Actions
+    $("btnOpenEdit").onclick = () => {
+      origSnapshot = cloneItems(window.__lastItems || []);
+      editItems = cloneItems(origSnapshot);
+      selectedId = null;
+      hist = [cloneItems(editItems)];
+      histIdx = 0;
+      setEditTool("select");
+      $("viewGenerate").classList.add("hidden");
+      $("viewEdit").classList.remove("hidden");
+      refreshEditUI();
+    };
+    $("btnBackGen").onclick = () => {
+      selectedId = null;
+      $("viewEdit").classList.add("hidden");
+      $("viewGenerate").classList.remove("hidden");
+    };
+    $("btnUndo").onclick = () => {
+      if (histIdx > 0) { histIdx--; editItems = cloneItems(hist[histIdx]); selectedId = null; refreshEditUI(); }
+    };
+    $("btnRedo").onclick = () => {
+      if (histIdx < hist.length - 1) { histIdx++; editItems = cloneItems(hist[histIdx]); selectedId = null; refreshEditUI(); }
+    };
+    $("btnResetEdit").onclick = () => {
+      editItems = cloneItems(origSnapshot); selectedId = null;
+      pushHist(); refreshEditUI();
+    };
+    $("btnClearEdit").onclick = () => {
+      editItems = []; selectedId = null;
+      pushHist(); refreshEditUI();
+    };
+    $("btnApplyEdit").onclick = () => {
+      selectedId = null;
+      window.__lastItems = cloneItems(editItems);
+      window.__usingManualItems = true;
+      showPanel("canvasWrap");
+      renderItemsToSvg($("canvasSvg"), editItems, false);
+      $("statePill").textContent = "Edited ✓";
+      $("viewEdit").classList.add("hidden");
+      $("viewGenerate").classList.remove("hidden");
+    };
+  </script>
+</body>
+</html>
